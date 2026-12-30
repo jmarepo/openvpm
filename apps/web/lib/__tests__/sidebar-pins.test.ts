@@ -18,6 +18,7 @@ describe("personal sidebar tools", () => {
       "/",
       "/patients",
       "/clients",
+      "/barns",
       "/schedule",
       "/records",
       "/lab-results",
@@ -62,6 +63,7 @@ describe("personal sidebar tools", () => {
       "/schedule",
       "/patients",
       "/clients",
+      "/barns",
       "/billing",
       "/inbox",
     ]);

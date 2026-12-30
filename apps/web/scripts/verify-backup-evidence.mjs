@@ -28,6 +28,7 @@ const PRACTICE_EXPORT_SECTIONS = [
   "recurringSeries",
   "clients",
   "clientContacts",
+  "barns",
   "patients",
   "patientMergeEvents",
   "insurancePolicies",
@@ -104,6 +105,7 @@ const ADDITIVE_REPORT_SECTIONS = [
   "forms",
   "formSubmissions",
   "formUploads",
+  "barns",
 ];
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

@@ -76,6 +76,7 @@ import { CapturePhotos } from "@/components/records/capture-photos";
 import { RecordVisitButton } from "@/components/scribe/visit-scribe-panel";
 import { ConsentSign } from "@/components/records/consent-sign";
 import { EncounterVitalsCard } from "@/components/records/encounter-vitals-card";
+import { StreamlinedFieldVisit } from "@/components/records/streamlined-field-visit";
 import { AmbulatorySoapCard } from "@/components/records/ambulatory-soap-card";
 import { AmbulatoryVisitRecordsCard } from "@/components/records/ambulatory-visit-records-card";
 import { RecentClinicalItems } from "@/components/records/recent-clinical-items";
@@ -447,6 +448,7 @@ function EncounterLoading() {
 }
 
 export default function EncounterWorkspacePage() {
+  const [chargesDirty, setChargesDirty] = useState(false);
   const params = useParams<{ appointmentId: string }>();
   const { data: session, status: sessionStatus } = useSession();
   const appointmentId = params.appointmentId;
@@ -533,6 +535,66 @@ export default function EncounterWorkspacePage() {
       (invoice) => !invoice.isEstimate && invoice.status !== "void",
     ) ?? [];
   const visitInvoices = invoicesQuery.data?.items ?? [];
+
+  const chargeCapture = (
+    <ChargeCapture
+      onDirtyChange={setChargesDirty}
+            appointmentId={appointmentId}
+            clientId={appointment.clientId}
+            patientId={appointment.patientId}
+            lock={getChargeCaptureLock({
+              roleCanManageBilling: canManageBilling(role),
+              appointmentStatus: appointment.status,
+              appointmentStatusLabel:
+                APPOINTMENT_STATUS_LABELS[appointment.status],
+              closeoutStatus: closeoutQuery.data?.closeout?.status,
+            })}
+            activeInvoice={
+              activeInvoices[0]
+                ? {
+                    id: activeInvoices[0].id,
+                    status: activeInvoices[0].status,
+                  }
+                : null
+            }
+            invoiceStateReady={
+              Boolean(invoicesQuery.data) && !invoicesQuery.error
+            }
+            invoiceStateLoading={invoicesQuery.isLoading}
+            linkedPrescriptions={closeoutQuery.data?.medications ?? []}
+          />
+  );
+
+  if (
+    isAmbulatoryWorkspace &&
+    ambulatoryProfile?.streamlinedFieldVisit &&
+    appointment.patientId &&
+    appointment.clientId &&
+    closeoutQuery.data &&
+    closeoutQuery.data.closeout?.status !== "clinical_finalized" &&
+    closeoutQuery.data.closeout?.status !== "completed"
+  ) {
+    return (
+      <StreamlinedFieldVisit
+        appointmentId={appointmentId}
+        patientId={appointment.patientId}
+        patient={patient}
+        clientName={clientName}
+        visitTime={formatAppointmentTime(
+          appointment.startTime,
+          taxConfigQuery.data?.timezone,
+        )}
+        status={appointment.status}
+        canWriteSoap={canCreateSoap(role)}
+        canBill={canManageBilling(role)}
+        linkedSoapCount={closeoutQuery.data.linkedSoapCount ?? 0}
+        invoice={activeInvoices[0] ?? null}
+        invoiceReady={Boolean(invoicesQuery.data) && !invoicesQuery.error}
+        chargesDirty={chargesDirty}
+        chargeCapture={chargeCapture}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -3771,7 +3833,9 @@ function ChargeCapture({
   invoiceStateReady,
   invoiceStateLoading,
   linkedPrescriptions,
+  onDirtyChange,
 }: {
+  onDirtyChange?: (dirty: boolean) => void;
   appointmentId: string;
   clientId: string | null;
   patientId: string | null;
@@ -4055,6 +4119,10 @@ function ChargeCapture({
   const isSaving = createInvoice.isPending || updateInvoiceItems.isPending;
   const hasUnsavedCharges =
     chargeItemsFingerprint(items) !== lastSavedItemsFingerprintRef.current;
+  useEffect(
+    () => onDirtyChange?.(hasUnsavedCharges),
+    [hasUnsavedCharges, onDirtyChange],
+  );
   useUnsavedChangesGuard(
     hasUnsavedCharges,
     "Visit charges have not been saved on the server. Leave and lose these changes?",

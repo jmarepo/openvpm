@@ -13,6 +13,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "metric",
       bodyConditionScale: 9,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 
@@ -24,6 +25,7 @@ describe("ambulatory workspace settings", () => {
           measurementSystem: "us_customary",
           bodyConditionScale: 5,
           compactCloseout: true,
+          streamlinedFieldVisit: false,
         },
       }),
     ).toEqual({
@@ -31,6 +33,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "us_customary",
       bodyConditionScale: 5,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 
@@ -49,6 +52,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "metric",
       bodyConditionScale: 9,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 });

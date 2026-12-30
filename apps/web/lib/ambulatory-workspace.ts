@@ -9,6 +9,8 @@ export interface AmbulatoryWorkspaceSettings {
   measurementSystem: MeasurementSystem;
   bodyConditionScale: BodyConditionScale;
   compactCloseout: boolean;
+  /** Photos, optional notes and charges only; no owner handoff steps. */
+  streamlinedFieldVisit: boolean;
 }
 
 export const DEFAULT_AMBULATORY_WORKSPACE_SETTINGS: AmbulatoryWorkspaceSettings =
@@ -17,6 +19,7 @@ export const DEFAULT_AMBULATORY_WORKSPACE_SETTINGS: AmbulatoryWorkspaceSettings 
     measurementSystem: "metric",
     bodyConditionScale: 9,
     compactCloseout: true,
+    streamlinedFieldVisit: false,
   };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,6 +50,7 @@ export function ambulatoryWorkspaceSettings(
         : "metric",
     bodyConditionScale: candidate.bodyConditionScale === 5 ? 5 : 9,
     compactCloseout: candidate.compactCloseout !== false,
+    streamlinedFieldVisit: candidate.streamlinedFieldVisit === true,
   };
 }
 

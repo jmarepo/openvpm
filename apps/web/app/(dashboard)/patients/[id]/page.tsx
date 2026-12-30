@@ -49,6 +49,7 @@ import { CapturePhotos } from "@/components/records/capture-photos";
 import { ConsentSign } from "@/components/records/consent-sign";
 import { RecentClinicalItems } from "@/components/records/recent-clinical-items";
 import { ClinicalCorrectionControl } from "@/components/records/clinical-correction-control";
+import { PatientBarnLink } from "@/components/barns/patient-barn-link";
 import { cn } from "@/lib/utils";
 import {
   CLIENT_UPLOAD_TIMEOUT_MS,
@@ -1023,6 +1024,9 @@ export default function PatientDetailPage() {
                   {patient.clientFirstName} {patient.clientLastName}
                 </button>
               )}
+              <div>
+                <PatientBarnLink barnId={patient.barnId} />
+              </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

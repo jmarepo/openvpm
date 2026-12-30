@@ -2,6 +2,7 @@ import {
   LayoutDashboard,
   WifiOff,
   PawPrint,
+  Warehouse,
   Users,
   Calendar,
   FileText,
@@ -50,6 +51,7 @@ const baseItems: {
   { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: allRoles },
   { href: "/patients", label: "Patients", icon: PawPrint, roles: allRoles },
   { href: "/clients", label: "Clients", icon: Users, roles: allRoles },
+  { href: "/barns", label: "Barns", icon: Warehouse, roles: allRoles },
   { href: "/schedule", label: "Schedule", icon: Calendar, roles: allRoles },
   { href: "/records", label: "Records", icon: FileText, roles: allRoles },
   {
@@ -117,6 +119,7 @@ export const CORE_PATHS = [
   "/schedule",
   "/patients",
   "/clients",
+  "/barns",
   "/billing",
   "/inbox",
 ];

@@ -68,7 +68,29 @@ export function AmbulatoryWorkspaceSettingsCard({
           </span>
         </span>
       </label>
-
+	  
+	  <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
+	    <Checkbox
+	      checked={current.streamlinedFieldVisit}
+	      disabled={update.isPending || !current.enabled}
+	      onChange={(event) =>
+	        setDraft({
+	          ...current,
+	          streamlinedFieldVisit: event.currentTarget.checked,
+	        })
+	      }
+	    />
+	    <span>
+	      <span className="block text-sm font-medium">
+	        Use streamlined field visit
+	      </span>
+	      <span className="mt-1 block text-xs text-muted-foreground">
+	        Field visits show only photos, optional SOAP notes, and charges. No
+	        vitals, prescriptions, follow-up, or owner handoff steps.
+	      </span>
+	    </span>
+	  </label>
+	  
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-1.5">
           <span className="text-sm font-medium">Body condition scale</span>

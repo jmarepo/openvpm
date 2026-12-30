@@ -9,7 +9,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession, type Session } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@openpims/db/client";
-import { patients, practices, users } from "@openpims/db";
+import {
+  appointments, patients, practices, users } from "@openpims/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { withSystem, withTenant } from "@/lib/tenant-db";
 import { nextAuthSecretRejected } from "@/lib/auth-secret";
@@ -249,6 +250,13 @@ async function storeUpload(
       // A logo for one visit form, not the clinic logo: stored the same way,
       // but it doesn't replace the practice logo.
       const isFormLogo = formData.get("purpose") === "form-logo";
+      const appointmentValue = formData.get("appointmentId");
+      const appointmentId =
+        category === "patient-photos" &&
+        typeof appointmentValue === "string" &&
+        IDEMPOTENCY_KEY_PATTERN.test(appointmentValue)
+          ? appointmentValue
+          : null;
       const supersedesValue = formData.get("supersedesId");
       const supersedesId =
         typeof supersedesValue === "string" && supersedesValue
@@ -391,6 +399,21 @@ async function storeUpload(
             .limit(1);
           if (!activePatient) return null;
         }
+        if (appointmentId) {
+          const [visit] = await tx
+            .select({ id: appointments.id })
+            .from(appointments)
+            .where(
+              and(
+                eq(appointments.id, appointmentId),
+                eq(appointments.practiceId, practiceId),
+                eq(appointments.patientId, patientId!),
+                isNull(appointments.deletedAt),
+              ),
+            )
+            .limit(1);
+          if (!visit) return null;
+        }
 
         if (preview) await reservePreview(tx, practiceId, "uploadBytes", buffer.length, idempotencyKey);
         return reserveManagedUpload(tx, {
@@ -413,6 +436,7 @@ async function storeUpload(
           entityType: dashboardCategory === "branding" || isLabIntake ? "practice" : "patient",
           entityId: dashboardCategory === "branding" || isLabIntake ? practiceId : patientId!,
           patientId: dashboardCategory !== "branding" ? patientId : null,
+          appointmentId,
         });
       });
       if (!reservation) {

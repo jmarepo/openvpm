@@ -74,6 +74,7 @@ import {
   purchaseOrders,
   recurringSeries,
   rooms,
+  barns,
   services,
   smsConsentEvents,
   smsDeliveryEventHistory,
@@ -196,6 +197,7 @@ export const PRACTICE_EXPORT_SECTIONS = [
   "recurringSeries",
   "clients",
   "clientContacts",
+  "barns",
   "patients",
   "patientMergeEvents",
   "insurancePolicies",
@@ -326,6 +328,8 @@ const PRACTICE_EXPORT_OPTIONAL_RESTORE_SECTIONS = [
   "forms",
   "formSubmissions",
   "formUploads",
+  // Backward compatibility for backups created before barns.
+  "barns",
 ] as const satisfies readonly PracticeExportSection[];
 
 /** Sections added within format v9. A v9 backup made before one existed has
@@ -335,6 +339,7 @@ const PRACTICE_EXPORT_ADDITIVE_V9_SECTIONS = [
   "forms",
   "formSubmissions",
   "formUploads",
+  "barns",
 ] as const satisfies readonly PracticeExportSection[];
 
 function predatesAdditiveV9Section(
@@ -520,6 +525,7 @@ const RESTORE_REFERENCE_RULES: RestoreReferenceRule[] = [
   optionalRef("users", "locationId", "locations"),
   optionalRef("rooms", "locationId", "locations"),
   requiredRef("patients", "clientId", "clients"),
+  optionalRef("patients", "barnId", "barns"),
   requiredRef("patientMergeEvents", "sourcePatientId", "patients"),
   requiredRef("patientMergeEvents", "targetPatientId", "patients"),
   requiredRef("patientMergeEvents", "clientId", "clients"),
@@ -3238,6 +3244,7 @@ export async function readPracticeExport(
     allRecurringSeriesRows,
     allClientRows,
     clientContactRows,
+    barnRows,
     allPatientRows,
     patientMergeRows,
     allCareReminderRows,
@@ -3315,6 +3322,7 @@ export async function readPracticeExport(
     allPracticeRows(db, recurringSeries, practiceId),
     allPracticeRows(db, clients, practiceId),
     allPracticeRows(db, clientContacts, practiceId),
+    allPracticeRows(db, barns, practiceId),
     allPracticeRows(db, patients, practiceId),
     allPracticeRows(db, patientMergeEvents, practiceId),
     allPracticeRows(db, careReminders, practiceId),
@@ -3748,6 +3756,7 @@ export async function readPracticeExport(
     recurringSeries: recurringSeriesRows,
     clients: sanitizePracticeExportRows("clients", clientRows),
     clientContacts: clientContactRows,
+    barns: barnRows,
     patients: patientRows,
     patientMergeEvents: patientMergeRows,
     careReminders: allCareReminderRows,
@@ -4109,6 +4118,7 @@ async function restorePracticeDataRows(
     smsConsentRestore.smsConsentEvents,
     { practiceId },
   );
+  await restorePracticeRows("barns", barns);
   await restorePracticeRows("patients", patients);
   await restorePracticeRows("patientMergeEvents", patientMergeEvents);
   await restorePracticeRows("careReminders", careReminders);

@@ -1,5 +1,6 @@
 import {
   check,
+  foreignKey,
   pgTable,
   pgEnum,
   uuid,
@@ -15,6 +16,7 @@ import { relations, sql } from "drizzle-orm";
 import { baseColumns } from "./common";
 import { practices } from "./practices";
 import { clients } from "./clients";
+import { barns } from "./barns";
 import { users } from "./users";
 
 export const speciesEnum = pgEnum("species", [
@@ -62,6 +64,8 @@ export const patients = pgTable(
     clientId: uuid("client_id")
       .notNull()
       .references(() => clients.id),
+    // Where the patient is currently kept. History is not tracked.
+    barnId: uuid("barn_id"),
     externalSource: varchar("external_source", { length: 64 }),
     externalId: varchar("external_id", { length: 160 }),
     // Import-only identity. Ordinary clinic-created charts keep this null.
@@ -91,6 +95,12 @@ export const patients = pgTable(
       table.deletedAt,
     ),
     clientIdx: index("patients_client_idx").on(table.clientId),
+    barnIdx: index("patients_barn_idx").on(table.practiceId, table.barnId),
+    barnFk: foreignKey({
+      columns: [table.practiceId, table.barnId],
+      foreignColumns: [barns.practiceId, barns.id],
+      name: "patients_practice_barn_fk",
+    }),
     nameIdx: index("patients_name_idx").on(table.name),
     externalIdUq: uniqueIndex("patients_external_id_uq")
       .on(table.practiceId, table.externalSource, table.externalId)

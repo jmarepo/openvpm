@@ -9,6 +9,7 @@ import { FUNNEL_EVENTS } from "@/lib/funnel-analytics";
 import { trackFunnelEvent } from "@/lib/track-funnel-event";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BarnSelect } from "@/components/barns/barn-select";
 import { EmptyState } from "@/components/common/empty-state";
 import { toast } from "sonner";
 import {
@@ -107,6 +108,7 @@ function NewPatientForm() {
     dob: "",
     color: "",
     microchipNumber: "",
+    barnId: "",
   });
   const [clientSearch, setClientSearch] = useState("");
   const [showClientDropdown, setShowClientDropdown] = useState(false);
@@ -204,6 +206,7 @@ function NewPatientForm() {
 
     createPatient.mutate({
       clientId: form.clientId,
+      barnId: form.barnId || undefined,
       name: form.name.trim(),
       species: form.species as any,
       breed: form.breed.trim() || undefined,
@@ -442,6 +445,11 @@ function NewPatientForm() {
             />
           </div>
         </div>
+
+        <BarnSelect
+          value={form.barnId}
+          onChange={(barnId) => updateField("barnId", barnId)}
+        />
 
         <div className="flex gap-3 pt-4">
           <Button
