@@ -28,7 +28,7 @@ run("streamlined field visit PostgreSQL contract", () => {
       const practiceId = practice!.id;
       await db
         .insert(schema.locations)
-        .values({ practiceId, name: "Main", isDefault: true });
+        .values({ practiceId, name: "Main", isPrimary: true });
       const [user] = await db
         .insert(schema.users)
         .values({

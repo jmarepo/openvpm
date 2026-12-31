@@ -38,6 +38,9 @@ const NOW = new Date("2026-11-20T12:00:00Z");
 let fake: ReturnType<typeof createFakeTx>;
 
 beforeEach(() => {
+  // Pin the clock so the fixed NOW never ages past Stripe's send window.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   vi.stubEnv("HOSTED_BILLING_ENABLED", "true");
   fake = createFakeTx();
   mocks.systemTx = fake.tx;
@@ -45,6 +48,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
