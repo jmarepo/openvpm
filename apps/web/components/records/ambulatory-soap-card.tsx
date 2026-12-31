@@ -68,6 +68,7 @@ export function AmbulatorySoapCard({
   visitOpen,
   linkedSoapCount,
   onPlanChange,
+  onDirtyChange,
 }: {
   patientId: string;
   appointmentId: string;
@@ -75,6 +76,7 @@ export function AmbulatorySoapCard({
   visitOpen: boolean;
   linkedSoapCount: number;
   onPlanChange?: (plan: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const utils = trpc.useUtils();
   const isOnline = useOnlineStatus();
@@ -125,6 +127,8 @@ export function AmbulatorySoapCard({
     }
     onPlanChange?.(sections.plan);
   }, [finalizedVisitPlan, linkedSoapCount, onPlanChange, sections.plan]);
+
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   useUnsavedChangesGuard(
     dirty,

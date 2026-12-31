@@ -67,6 +67,7 @@ const TABLES = [
   "patient_weights",
   "patient_allergies",
   "patients",
+  "barns",
   "clients",
   "inventory_stock_adjustments",
   "products",

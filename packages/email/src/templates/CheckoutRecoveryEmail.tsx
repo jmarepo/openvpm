@@ -32,7 +32,7 @@ export function checkoutRecoverySubject(
   }
   switch (step) {
     case 1:
-      return `Finish setting up ${practiceName} on OpenVPM`;
+      return `Finish starting ${practiceName}'s OpenVPM trial`;
     case 2:
       return `Quick question about ${practiceName}`;
     case 3:
@@ -43,14 +43,14 @@ export function checkoutRecoverySubject(
 }
 
 const PREVIEW: Record<CheckoutRecoveryEmailProps["step"], string> = {
-  1: "Your clinic is saved. One step left to subscribe.",
+  1: "Your clinic is saved. One step left to start your trial.",
   2: "One click tells us what got in the way.",
   3: "15 minutes, your services, one real visit.",
   4: "Last note from me about this.",
 };
 
 /**
- * A personal note to a clinic that registered but never subscribed.
+ * A personal note to a clinic that registered but never started its trial.
  * Replies go to a real inbox.
  */
 export function CheckoutRecoveryEmail({
@@ -59,6 +59,7 @@ export function CheckoutRecoveryEmail({
   practiceName,
   greetingName,
   senderName,
+  trialDays,
   resumeUrl,
   reasonLinks,
   feedbackUrl,
@@ -91,7 +92,8 @@ export function CheckoutRecoveryEmail({
             <A href={resumeUrl}>Pick up where you left off</A>
           </P>
           <P>
-            Your first month is $0.99 per location, then $99/month per location. Everything you set up stays.
+            When it feels right, add a card to start your {trialDays}-day free
+            trial. Everything you set up stays.
           </P>
           <P>If something got in the way, just reply. I read every reply.</P>
         </>
@@ -101,13 +103,14 @@ export function CheckoutRecoveryEmail({
         <>
           <P>
             You set up {practiceName} on OpenVPM but didn&apos;t get to the last
-            step of subscribing. Everything you entered is saved.
+            step: starting the trial. Everything you entered is saved.
           </P>
           <P>
-            <A href={resumeUrl}>Finish checkout</A>
+            <A href={resumeUrl}>Finish starting your trial</A>
           </P>
           <P>
-            Monthly plans cost $0.99 per active location for your first month, then $99 per month per location. Cancel anytime in Settings.
+            You won&apos;t be charged during the {trialDays}-day trial, and you
+            can cancel from Settings any time before it ends.
           </P>
           <P>If something got in the way, just reply. I read every reply.</P>
         </>
@@ -116,7 +119,8 @@ export function CheckoutRecoveryEmail({
       {step === 2 ? (
         <>
           <P>
-            You created {practiceName} on OpenVPM but haven&apos;t subscribed yet. Would you tell me what stopped you? One click is enough:
+            You created {practiceName} on OpenVPM but haven&apos;t started the
+            trial yet. Would you tell me what stopped you? One click is enough:
           </P>
           {reasonLinks.map((reason) => (
             <P key={reason.url} style={{ margin: "0 0 8px" }}>
@@ -157,7 +161,7 @@ export function CheckoutRecoveryEmail({
           <P>
             I haven&apos;t heard back, so this is my last note about it.{" "}
             {practiceName} is still saved if you want to{" "}
-            <A href={resumeUrl}>subscribe</A>. If now isn&apos;t the
+            <A href={resumeUrl}>start your trial</A>. If now isn&apos;t the
             right time, there&apos;s nothing you need to do.
           </P>
           <P>

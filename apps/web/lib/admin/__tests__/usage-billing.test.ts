@@ -42,11 +42,10 @@ describe("operator usage billing report", () => {
 
     const monthly = report.cadences.find((c) => c.cadence === "month")!;
     const annual = report.cadences.find((c) => c.cadence === "year")!;
-    const monthlyBase = 3 * 99; // Three locations at the regular monthly rate.
     expect(monthly).toMatchObject({
       payingPractices: 2,
       payingLocations: 3,
-      baseMonthlyRevenueUsd: monthlyBase,
+      baseMonthlyRevenueUsd: 237,
       overageUsd: 28,
     });
     // Annual plans bill overage too; base is $790/12 per location.
@@ -59,7 +58,7 @@ describe("operator usage billing report", () => {
 
     expect(report.totals.overageUsd).toBe(32);
     expect(report.totals.estimatedCostUsd).toBe(50.5);
-    expect(report.totals.baseRevenueInWindowUsd).toBeCloseTo(((monthlyBase + 131.67) * 30) / (365.25 / 12), 1);
+    expect(report.totals.baseRevenueInWindowUsd).toBeCloseTo(((237 + 131.67) * 30) / (365.25 / 12), 1);
     expect(report.totals.costShare).toBeGreaterThan(0);
     expect(report.meterQueue).toMatchObject({ pendingRows: 3, pendingUnits: 12, sentInWindow: 40 });
     expect(report.topPractices).toEqual([

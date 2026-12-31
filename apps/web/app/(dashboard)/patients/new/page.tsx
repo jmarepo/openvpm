@@ -9,6 +9,7 @@ import { FUNNEL_EVENTS } from "@/lib/funnel-analytics";
 import { trackFunnelEvent } from "@/lib/track-funnel-event";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BarnSelect } from "@/components/barns/barn-select";
 import { EmptyState } from "@/components/common/empty-state";
 import { toast } from "sonner";
 import {
@@ -107,6 +108,7 @@ function NewPatientForm() {
     dob: "",
     color: "",
     microchipNumber: "",
+    barnId: "",
   });
   const [clientSearch, setClientSearch] = useState("");
   const [showClientDropdown, setShowClientDropdown] = useState(false);
@@ -153,16 +155,16 @@ function NewPatientForm() {
 
   const createPatient = trpc.patients.create.useMutation({
     onSuccess: (patient) => {
+      toast.success("Patient created");
       if (firstClinicDay) {
         trackFunnelEvent(FUNNEL_EVENTS.firstVisitStepCompleted, {
           step: "patient",
         });
         router.push(
-          `/schedule?setup=first-visit&patientId=${encodeURIComponent(patient.id)}`,
+          `/schedule?setup=first-visit&patient=${encodeURIComponent(patient.name)}`,
         );
         return;
       }
-      toast.success("Patient created");
       router.push(`/patients/${patient.id}`);
     },
     onError: (err) => {
@@ -204,6 +206,7 @@ function NewPatientForm() {
 
     createPatient.mutate({
       clientId: form.clientId,
+      barnId: form.barnId || undefined,
       name: form.name.trim(),
       species: form.species as any,
       breed: form.breed.trim() || undefined,
@@ -442,6 +445,11 @@ function NewPatientForm() {
             />
           </div>
         </div>
+
+        <BarnSelect
+          value={form.barnId}
+          onChange={(barnId) => updateField("barnId", barnId)}
+        />
 
         <div className="flex gap-3 pt-4">
           <Button

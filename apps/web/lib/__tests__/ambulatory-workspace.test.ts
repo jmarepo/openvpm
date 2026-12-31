@@ -3,6 +3,8 @@ import {
   ambulatoryWorkspaceSettings,
   celsiusToFahrenheit,
   fahrenheitToCelsius,
+  kilogramsToPounds,
+  poundsToKilograms,
   roundClinicalMeasurement,
 } from "@/lib/ambulatory-workspace";
 
@@ -13,6 +15,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "metric",
       bodyConditionScale: 9,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 
@@ -24,6 +27,7 @@ describe("ambulatory workspace settings", () => {
           measurementSystem: "us_customary",
           bodyConditionScale: 5,
           compactCloseout: true,
+          streamlinedFieldVisit: false,
         },
       }),
     ).toEqual({
@@ -31,6 +35,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "us_customary",
       bodyConditionScale: 5,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 
@@ -49,6 +54,7 @@ describe("ambulatory workspace settings", () => {
       measurementSystem: "metric",
       bodyConditionScale: 9,
       compactCloseout: true,
+      streamlinedFieldVisit: false,
     });
   });
 });
@@ -60,5 +66,11 @@ describe("ambulatory measurement conversion", () => {
     expect(roundClinicalMeasurement(fahrenheitToCelsius(fahrenheit))).toBe(
       38.6,
     );
+  });
+
+  it("round-trips large-animal weights without truncation", () => {
+    const pounds = kilogramsToPounds(725.75);
+    expect(roundClinicalMeasurement(pounds)).toBe(1600);
+    expect(roundClinicalMeasurement(poundsToKilograms(pounds), 3)).toBe(725.75);
   });
 });

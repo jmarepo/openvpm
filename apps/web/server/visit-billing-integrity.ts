@@ -277,9 +277,10 @@ export async function assertVisitInvoiceReadyForFinancialAction(
     )
     .limit(1);
 
+  const unsigned = !closeout || closeout.status === "draft";
   let fieldBillingBeforeNotes = false;
   if (
-    (!closeout || closeout.status === "draft") &&
+    unsigned &&
     ambulatoryWorkspaceRolloutEnabled()
   ) {
     const [fieldVisit] = await ctx.db
@@ -303,8 +304,33 @@ export async function assertVisitInvoiceReadyForFinancialAction(
       fieldVisit && effectiveAmbulatoryWorkspaceSettings(fieldVisit.settings).enabled
     );
   }
+  // A streamlined field visit is checked out without a signed handoff. No other
+  // path checks out a field visit that way. The practice setting is not read
+  // here, so turning it off cannot strand an unpaid invoice.
+  let finishedWithoutHandoff = false;
+  if (
+    unsigned &&
+    !fieldBillingBeforeNotes &&
+    ambulatoryWorkspaceRolloutEnabled()
+  ) {
+    const [finished] = await ctx.db
+      .select({ id: appointments.id })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.practiceId, ctx.practiceId),
+          eq(appointments.origin, "field"),
+          eq(appointments.status, "checked_out"),
+          isNull(appointments.deletedAt)
+        )
+      )
+      .limit(1);
+    finishedWithoutHandoff = Boolean(finished);
+  }
   if (
     !fieldBillingBeforeNotes &&
+    !finishedWithoutHandoff &&
     closeout?.status !== "clinical_finalized" &&
     closeout?.status !== "completed"
   ) {
@@ -314,7 +340,11 @@ export async function assertVisitInvoiceReadyForFinancialAction(
     });
   }
 
-  if (fieldBillingBeforeNotes || closeout?.status === "clinical_finalized") {
+  if (
+    fieldBillingBeforeNotes ||
+    finishedWithoutHandoff ||
+    closeout?.status === "clinical_finalized"
+  ) {
     await syncVisitWorkItems(ctx, appointmentId);
   }
   await assertNoUnresolvedVisitWork(

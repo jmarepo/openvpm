@@ -43,9 +43,8 @@ export function AmbulatoryWorkspaceSettingsCard({
           <h3 className="text-sm font-semibold">Ambulatory workspace</h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             A field-first patient workflow with direct visit start, one-page
-            clinical entry, and compact closeout. Existing clinic workflows stay
-            unchanged until this is enabled. Field visits use the clinic units
-            above.
+            clinical entry, large-animal measurements, and compact closeout.
+            Existing clinic workflows stay unchanged until this is enabled.
           </p>
         </div>
       </div>
@@ -69,7 +68,49 @@ export function AmbulatoryWorkspaceSettingsCard({
         </span>
       </label>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
+        <Checkbox
+          checked={current.streamlinedFieldVisit}
+          disabled={update.isPending || !current.enabled}
+          onChange={(event) =>
+            setDraft({
+              ...current,
+              streamlinedFieldVisit: event.currentTarget.checked,
+            })
+          }
+        />
+        <span>
+          <span className="block text-sm font-medium">
+            Use streamlined field visit
+          </span>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            Field visits show only photos, optional SOAP notes, and charges. No
+            vitals, prescriptions, follow-up, or owner handoff steps.
+          </span>
+        </span>
+      </label>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="space-y-1.5">
+          <span className="text-sm font-medium">Measurements</span>
+          <select
+            className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={current.measurementSystem}
+            disabled={update.isPending}
+            onChange={(event) =>
+              setDraft({
+                ...current,
+                measurementSystem: event.target.value as
+                  | "metric"
+                  | "us_customary",
+              })
+            }
+          >
+            <option value="metric">Kilograms / Celsius</option>
+            <option value="us_customary">Pounds / Fahrenheit</option>
+          </select>
+        </label>
+
         <label className="space-y-1.5">
           <span className="text-sm font-medium">Body condition scale</span>
           <select

@@ -22,7 +22,6 @@ describe("Vercel cron schedule", () => {
         "/api/cron/customer-lifecycle",
         "/api/cron/build-followup",
         "/api/cron/newsletter-followup",
-        "/api/cron/tool-update",
         "/api/cron/wellness-billing",
         "/api/cron/rate-limit-cleanup",
         "/api/cron/auth-cleanup",

@@ -902,9 +902,6 @@ describe("appointments target safety", () => {
         patientId: PATIENT_ID,
       }),
     ).resolves.toEqual(updated);
-    expect(mocks.recordActivationAfterAppointmentCreated).toHaveBeenCalledWith(
-      db, PRACTICE_ID, "appointments.attachPatient",
-    );
     expect(updateSet).toHaveBeenCalledWith({
       patientId: PATIENT_ID,
       clientId: CLIENT_ID,

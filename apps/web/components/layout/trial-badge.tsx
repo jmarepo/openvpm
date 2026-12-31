@@ -107,7 +107,7 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <Clock className="h-3.5 w-3.5" />
-        {previewTimeLeftLabel(data.previewEndsAt)} · Subscribe
+        {previewTimeLeftLabel(data.previewEndsAt)} · Start free trial
       </Link>
     );
   }
@@ -119,14 +119,12 @@ export function TrialBadge() {
         className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
       >
         <CreditCard className="h-3.5 w-3.5" />
-        Choose a plan
+        Start trial · Add a card
       </Link>
     );
   }
 
-  // An ended trial keeps its status, so full access tells the two apart.
-  const trialing =
-    data.billingStatus === "trialing" && data.trialEndsAt && data.hasFullAccess;
+  const trialing = data.billingStatus === "trialing" && data.trialEndsAt;
   if (trialing) {
     const days = trialCalendarDaysLeft(data.trialEndsAt, data.timezone) ?? 0;
     const urgent = days <= 3;
@@ -150,7 +148,7 @@ export function TrialBadge() {
     );
   }
 
-  // Billing enforced, no trial running, no full access → lapsed / read-only.
+  // Billing enforced, not trialing, no full access → lapsed / read-only.
   if (!data.hasFullAccess) {
     return (
       <Link

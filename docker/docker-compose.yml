@@ -1,4 +1,15 @@
 services:
+  openvpm:
+    image: tailscale/tailscale:latest
+    container_name: openvpm
+    hostname: openvpm
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_STATE_DIR=/var/lib/tailscale
+    volumes:
+      - /mnt/user/appdata/ts-openvpm:/var/lib/tailscale
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -9,7 +20,7 @@ services:
       - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: openpims
-      POSTGRES_PASSWORD: openpims
+      POSTGRES_PASSWORD: "${OPENPIMS_APP_DB_PASSWORD}"
       POSTGRES_DB: openpims
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -27,8 +38,8 @@ services:
     # Loopback only, like Postgres: files are served to browsers through the
     # app's authenticated proxy, never directly from MinIO.
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:9010:9000"
+      - "127.0.0.1:9011:9001"
     environment:
       MINIO_ROOT_USER: openpims
       MINIO_ROOT_PASSWORD: openpims123
@@ -72,14 +83,15 @@ services:
     #     http://web:3000, and delete this `ports:` entry; or
     #   - proxy on the host: change this to "127.0.0.1:3000:3000".
     # Docker-published ports bypass host firewalls such as ufw.
-    ports:
-      - "3000:3000"
+#    ports:
+#      - "127.0.0.1:3000:3000"
     environment:
-      DATABASE_URL: "postgresql://openpims:openpims@postgres:5432/openpims"
+      AMBULATORY_WORKSPACE_ENABLED: ${AMBULATORY_WORKSPACE_ENABLED}
+      DATABASE_URL: "postgresql://openpims_app:${OPENPIMS_APP_DB_PASSWORD}@postgres:5432/openpims"
       # Signs every staff session. There is deliberately no default: a value
       # published in this repository would let anyone forge a sign-in.
       NEXTAUTH_SECRET: "${NEXTAUTH_SECRET:?Set NEXTAUTH_SECRET in .env (openssl rand -base64 32) and pass --env-file .env}"
-      NEXTAUTH_URL: "http://localhost:3000"
+      NEXTAUTH_URL: "https://openvpm.nebulosa-hawksbill.ts.net"
       # Only if you run a reverse proxy in front of OpenVPM: set to the number
       # of proxies in front of this container ("1" for nginx or Caddy; count a
       # CDN such as Cloudflare in front of it as another hop) so sign-in limits
@@ -91,7 +103,10 @@ services:
       S3_SECRET_KEY: "openpims123"
       S3_BUCKET: "openpims"
       S3_REGION: "us-east-1"
+    network_mode: service:openvpm
     depends_on:
+      openvpm:
+        condition: service_started
       postgres:
         condition: service_healthy
       minio-bootstrap:

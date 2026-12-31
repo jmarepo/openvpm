@@ -30,18 +30,12 @@ export async function expireDuePrescriptions(database: Database = db) {
           isNull(practices.deletedAt),
         ),
       )
-      // This runs for every clinic at once, and a time zone the database
-      // doesn't know would stop it for all of them.
-      .leftJoin(
-        sql`pg_timezone_names as zone`,
-        sql`lower(zone.name) = lower(btrim(${practices.timezone}))`,
-      )
       .where(
         and(
           eq(prescriptions.status, "active"),
           isNotNull(prescriptions.endDate),
           sql`${prescriptions.endDate} < (
-            now() at time zone coalesce(zone.name, 'UTC')
+            now() at time zone coalesce(nullif(btrim(${practices.timezone}), ''), 'UTC')
           )::date`,
           isNull(prescriptions.deletedAt),
         ),

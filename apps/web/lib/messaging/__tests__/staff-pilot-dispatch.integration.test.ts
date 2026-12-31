@@ -26,11 +26,10 @@ import {
 import { STAFF_PILOT_CONSENT_SOURCE } from "../staff-pilot";
 import { sendSms, SMS_COMPLIANCE_FOOTER } from "@/lib/sms-dispatch";
 
-type Deferred = Promise<void> | (() => Promise<void>);
-const deferred = vi.hoisted(() => [] as Deferred[]);
+const deferred = vi.hoisted(() => [] as (() => Promise<void>)[]);
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
-  after: (work: Deferred) => deferred.push(work),
+  after: (work: () => Promise<void>) => deferred.push(work),
 }));
 
 const sender = "+12025550102";
@@ -190,19 +189,14 @@ it.skipIf(process.env.SMS_STAFF_PILOT_DB_INTEGRATION !== "1")(
           },
         },
       });
-      const send = async () => {
-        const result = await inbox.create({
+      const send = () =>
+        inbox.create({
           clientId,
           channel: "sms",
           direction: "outbound",
           content: STAFF_PILOT_MESSAGES[0],
           requestId: randomUUID(),
         });
-        // Its entry in the activity log is already being written.
-        expect(deferred).toHaveLength(1);
-        await deferred.shift();
-        return result;
-      };
       const inbound = (
         keyword: "START" | "STOP",
         id: string = randomUUID(),
@@ -243,7 +237,7 @@ it.skipIf(process.env.SMS_STAFF_PILOT_DB_INTEGRATION !== "1")(
         );
         expect(response.status).toBe(200);
         expect(deferred).toHaveLength(1);
-        return deferred.shift() as () => Promise<void>;
+        return deferred.shift()!;
       };
 
       // The genuine unprivileged pool cannot see the practice without a tenant

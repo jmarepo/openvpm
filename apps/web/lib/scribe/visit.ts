@@ -67,18 +67,8 @@ const FINALIZED_MESSAGE =
 export async function requireOpenVisit(
   ctx: ScribeContext,
   appointmentId: string,
-  /**
-   * The chart's patient. Missing where a phone link already binds the visit,
-   * and from charts opened before an update.
-   */
-  patientId?: string,
 ): Promise<ScribeVisit> {
-  const visit = await findScribeVisit(
-    ctx.db,
-    ctx.practiceId,
-    appointmentId,
-    patientId,
-  );
+  const visit = await findScribeVisit(ctx.db, ctx.practiceId, appointmentId);
   if (!visit) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Visit not found." });
   }
@@ -242,8 +232,6 @@ export async function transcribeIntoVisit(
   ctx: ScribeContext,
   input: {
     appointmentId: string;
-    /** The chart's patient. Phone parts are bound by their link instead. */
-    patientId?: string;
     clientKey: string;
     /** Names the recording this part belongs to. */
     recordingKey: string;
@@ -254,11 +242,7 @@ export async function transcribeIntoVisit(
     phoneLinkId?: string;
   },
 ): Promise<{ text: string }> {
-  const visit = await requireOpenVisit(
-    ctx,
-    input.appointmentId,
-    input.patientId,
-  );
+  const visit = await requireOpenVisit(ctx, input.appointmentId);
 
   const existing = await findSegmentByClientKey(
     ctx.db,
@@ -381,9 +365,8 @@ export function scribeVisitPreviewKey(appointmentId: string): string {
 export async function draftVisitNote(
   ctx: ScribeContext,
   appointmentId: string,
-  patientId?: string,
 ): Promise<SoapDraft> {
-  const visit = await requireOpenVisit(ctx, appointmentId, patientId);
+  const visit = await requireOpenVisit(ctx, appointmentId);
   // The whole transcript, never a cut: a transcript stops taking new parts
   // once it reaches the limit, so it is at most one part over it.
   const transcript = joinSegments(
@@ -396,11 +379,10 @@ export async function draftVisitNote(
     });
   }
 
-  const call = await assertMayCallProvider(ctx, {
+  await assertMayCallProvider(ctx, {
     name: "scribe-draft",
     perMinute: DRAFT_RATE_LIMIT,
     message: "Too many drafts at once. Wait a minute and try again.",
-    includedDraftOf: visit.id,
     previewKey: scribeVisitPreviewKey(visit.id),
   });
 
@@ -425,7 +407,6 @@ export async function draftVisitNote(
       { onUsage: (usage) => (model = usage) },
     );
   } catch (error) {
-    await call.failed(error);
     throw providerError(error, "Could not draft the note. Try again.");
   }
 

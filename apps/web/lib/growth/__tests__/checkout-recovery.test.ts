@@ -3,6 +3,7 @@ import {
   checkoutRecoveryConfig,
   checkoutRecoveryDedupeKey,
   checkoutRecoveryStepDue,
+  greetingName,
   isStopReason,
 } from "../checkout-recovery";
 
@@ -131,5 +132,11 @@ describe("helpers", () => {
     expect(isStopReason("card")).toBe(true);
     expect(isStopReason("spam")).toBe(false);
     expect(isStopReason(undefined)).toBe(false);
+  });
+
+  it("greets by first name only", () => {
+    expect(greetingName("  Sam Rivera ")).toBe("Sam");
+    expect(greetingName("")).toBeNull();
+    expect(greetingName(null)).toBeNull();
   });
 });

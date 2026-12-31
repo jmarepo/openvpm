@@ -83,6 +83,10 @@ import {
 } from "@/lib/scheduling/recurrence";
 import { ambulatoryWorkspaceSettings } from "@/lib/ambulatory-workspace";
 import { ambulatoryWorkspaceRolloutEnabled } from "@/server/ambulatory-rollout";
+import {
+  assertNoUnresolvedVisitWork,
+  syncVisitWorkItems,
+} from "../visit-billing-integrity";
 
 type AppointmentsContext = {
   db: Database;
@@ -849,6 +853,92 @@ export const appointmentsRouter = createRouter({
     }),
 
   /**
+   * Ends a streamlined field visit without the owner handoff. Anything that was
+   * performed and not yet billed still has to be resolved first.
+   */
+  finishFieldVisit: protectedProcedure
+    .use(requireRole("admin", "veterinarian", "technician"))
+    .input(z.object({ appointmentId: z.string().guid() }).strict())
+    .mutation(async ({ ctx, input }) => {
+      if (!ambulatoryWorkspaceRolloutEnabled()) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Ambulatory workspace is not available.",
+        });
+      }
+      return ctx.db.transaction(async (tx) => {
+        const txDb = tx as unknown as Database;
+        const [visit] = await tx
+          .select({
+            status: appointments.status,
+            origin: appointments.origin,
+            settings: practices.settings,
+          })
+          .from(appointments)
+          .innerJoin(practices, eq(practices.id, appointments.practiceId))
+          .where(
+            and(
+              eq(appointments.id, input.appointmentId),
+              eq(appointments.practiceId, ctx.practiceId),
+              isNull(appointments.deletedAt),
+              isNull(practices.deletedAt),
+            ),
+          )
+          .for("update", { of: appointments });
+        if (!visit || visit.origin !== "field") {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Field visit not found",
+          });
+        }
+        if (visit.status === "checked_out") return { id: input.appointmentId };
+        const settings = ambulatoryWorkspaceSettings(visit.settings);
+        if (!settings.enabled || !settings.streamlinedFieldVisit) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "The streamlined field visit is not turned on.",
+          });
+        }
+        if (visit.status !== "in_exam") {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Only a visit in progress can be finished.",
+          });
+        }
+        const [closeout] = await tx
+          .select({ status: visitCloseouts.status })
+          .from(visitCloseouts)
+          .where(
+            and(
+              eq(visitCloseouts.appointmentId, input.appointmentId),
+              eq(visitCloseouts.practiceId, ctx.practiceId),
+              isNull(visitCloseouts.deletedAt),
+            ),
+          )
+          .limit(1);
+        if (closeout && closeout.status !== "draft") {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "This visit has a signed handoff. Complete its closeout.",
+          });
+        }
+        const work = { db: txDb, practiceId: ctx.practiceId };
+        await syncVisitWorkItems(work, input.appointmentId);
+        await assertNoUnresolvedVisitWork(work, input.appointmentId);
+        await tx
+          .update(appointments)
+          .set({ status: "checked_out" })
+          .where(
+            and(
+              eq(appointments.id, input.appointmentId),
+              eq(appointments.practiceId, ctx.practiceId),
+            ),
+          );
+        return { id: input.appointmentId };
+      });
+    }),
+
+  /**
    * Creates an auditable encounter directly from an active patient chart. The
    * operation is idempotent for an already-open patient visit, preserves the
    * ordinary closeout gates, and never creates an appointment when the
@@ -995,7 +1085,12 @@ export const appointmentsRouter = createRouter({
             existing,
           ),
         );
-        if (conflict) {
+        // Several horses at one barn are seen back to back, so the streamlined
+        // flow does not hold each visit to its own half-hour slot.
+        if (
+          conflict &&
+          !ambulatoryWorkspaceSettings(practice.settings).streamlinedFieldVisit
+        ) {
           throw new TRPCError({ code: "CONFLICT", message: conflict });
         }
         const [appointment] = await tx
@@ -1390,8 +1485,8 @@ export const appointmentsRouter = createRouter({
         patientId: z.string().guid(),
       }),
     )
-    .mutation(async ({ ctx, input }) => {
-      const appointment = await ctx.db.transaction(async (tx) => {
+    .mutation(async ({ ctx, input }) =>
+      ctx.db.transaction(async (tx) => {
         const [current] = await tx
           .select({
             id: appointments.id,
@@ -1512,14 +1607,8 @@ export const appointmentsRouter = createRouter({
           });
         }
         return updated;
-      });
-      await recordActivationAfterAppointmentCreated(
-        ctx.db,
-        ctx.practiceId,
-        "appointments.attachPatient",
-      );
-      return appointment;
-    }),
+      }),
+    ),
 
   delete: protectedProcedure
     .use(requireRole("admin", "veterinarian", "technician", "front_desk"))

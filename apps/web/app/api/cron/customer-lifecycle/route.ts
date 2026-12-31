@@ -14,7 +14,6 @@ import {
   sendTrialWinbackEmail,
 } from "@/lib/email";
 import { sendOptionalPlatformEmail } from "@/lib/email-lifecycle";
-import { sendComebackOffers } from "@/lib/growth/comeback-offer";
 import {
   ADOPTION_AFTER_DAYS,
   ADOPTION_DEDUPE_BASE,
@@ -47,12 +46,7 @@ const RUN_LIMIT_PER_CAMPAIGN = 100;
 /** Team nudges stop once a trial is old enough that it no longer helps. */
 const TEAM_INVITE_MAX_AGE_DAYS = 21;
 
-type Campaign =
-  | "teamInvite"
-  | "trialWinback"
-  | "adoption"
-  | "nps"
-  | "comebackOffer";
+type Campaign = "teamInvite" | "trialWinback" | "adoption" | "nps";
 
 interface Tally {
   candidates: number;
@@ -475,7 +469,6 @@ export async function GET(request: Request) {
     trialWinback: emptyTally(),
     adoption: emptyTally(),
     nps: emptyTally(),
-    comebackOffer: emptyTally(),
   };
   const errors: string[] = [];
   // Campaigns are independent: one failing query never blocks the others.
@@ -487,12 +480,6 @@ export async function GET(request: Request) {
     ],
     ["adoption", () => runAdoption(config.rolloutAt, tallies.adoption)],
     ["nps", () => runNps(now, config.rolloutAt, tallies.nps)],
-    [
-      "comebackOffer",
-      async () => {
-        tallies.comebackOffer = await sendComebackOffers(now);
-      },
-    ],
   ];
   for (const [campaign, run] of runs) {
     try {

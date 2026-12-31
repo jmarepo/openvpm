@@ -146,23 +146,36 @@ export function CapturePhotos({
                   </div>
                 ) : (
                   <>
-                    {qrDataUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={qrDataUrl}
-                        alt="QR code for the photo capture link"
-                        className="h-60 w-60 rounded-lg border border-border bg-white p-2"
-                      />
-                    ) : (
-                      <div className="flex h-60 w-60 items-center justify-center rounded-lg border border-border bg-muted/30">
-                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                      </div>
-                    )}
-                    {session?.url && (
-                      <p className="w-full break-all text-center text-xs text-muted-foreground">
-                        {session.url}
-                      </p>
-                    )}
+                    {qrDataUrl && session?.url ? (
+				    <a
+				      href={session.url}
+				      target="_blank"
+				      rel="noopener noreferrer"
+				      aria-label="Open the photo capture page"
+				      className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				    >
+				      {/* eslint-disable-next-line @next/next/no-img-element */}
+				      <img
+				        src={qrDataUrl}
+				        alt="QR code for the photo capture link"
+				        className="h-60 w-60 rounded-lg border border-border bg-white p-2"
+				      />
+				    </a>
+				  ) : (
+				    <div className="flex h-60 w-60 items-center justify-center rounded-lg border border-border bg-muted/30">
+				      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+				    </div>
+				  )}
+				  {session?.url && (
+				    <a
+				      href={session.url}
+				      target="_blank"
+				      rel="noopener noreferrer"
+				      className="w-full break-all text-center text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+				    >
+				      {session.url}
+				    </a>
+				  )}
                   </>
                 )}
               </div>

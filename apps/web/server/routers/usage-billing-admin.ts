@@ -17,7 +17,7 @@ import {
 const operatorReadProcedure = protectedProcedure
   .meta({ platformAdminRead: true })
   .use(async ({ ctx, next }) => {
-    if (!isPlatformAdmin(ctx.session?.user)) {
+    if (!isPlatformAdmin(ctx.session?.user?.email)) {
       throw new TRPCError({
         code: "FORBIDDEN",
         message: "Platform admin access only.",

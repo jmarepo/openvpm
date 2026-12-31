@@ -15,6 +15,7 @@ import {
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
+import { assertBarnBelongsToPractice } from "../barns";
 import {
   patients,
   users,
@@ -219,6 +220,7 @@ const patientIdentitySelection = {
   id: patients.id,
   practiceId: patients.practiceId,
   clientId: patients.clientId,
+  barnId: patients.barnId,
   name: patients.name,
   species: patients.species,
   breed: patients.breed,
@@ -1116,6 +1118,7 @@ export const patientsRouter = createRouter({
     .input(
       z.object({
         clientId: z.string().guid(),
+        barnId: z.string().guid().optional(),
         ...patientMutableInput,
       }),
     )
@@ -1126,6 +1129,9 @@ export const patientsRouter = createRouter({
         ctx.practiceId,
         input.clientId,
       );
+      if (input.barnId) {
+        await assertBarnBelongsToPractice(ctx.db, ctx.practiceId, input.barnId);
+      }
       const [patient] = await ctx.db
         .insert(patients)
         .values({ ...input, practiceId: ctx.practiceId })
@@ -1156,11 +1162,15 @@ export const patientsRouter = createRouter({
           color: patientMutableInput.color,
           microchipNumber: patientMutableInput.microchipNumber,
           status: patientStatusInput.optional(),
+          barnId: z.string().guid().nullable().optional(),
         })
         .strict(),
     )
     .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
+      if (data.barnId) {
+        await assertBarnBelongsToPractice(ctx.db, ctx.practiceId, data.barnId);
+      }
       const [patient] = await ctx.db
         .update(patients)
         .set(data)

@@ -6,7 +6,7 @@
  * hosted subscription gates. We monetize hosting + scale (locations) + heavy
  * usage, not by locking the open core.
  *
- * Pricing (managed Cloud): ONE simple self-serve tier — flat $99/mo or
+ * Pricing (managed Cloud): ONE simple self-serve tier — flat $79/mo or
  * $790/yr per active location, unlimited staff. Hosted entitlements are included while
  * trialing/active, with AI enabled after signed billing setup during a trial.
  * Each location includes an allowance of AI actions, Scribe minutes and text
@@ -54,7 +54,7 @@ export const ALL_FEATURES: Feature[] = [
 
 /** Managed Cloud list price: flat per active location, unlimited staff. */
 export const CLOUD_LOCATION_UNIT_PRICE_MONTHLY_USD = CLOUD_MONTHLY_PRICE_USD;
-/** Annual price per location. */
+/** Annual founding price: two months free versus twelve monthly payments. */
 export const CLOUD_LOCATION_UNIT_PRICE_ANNUAL_USD = CLOUD_ANNUAL_PRICE_USD;
 /** No per-seat charge under the flat model (kept at 0 for type/back-compat). */
 export const CLOUD_SEAT_UNIT_PRICE_MONTHLY_USD = 0;
@@ -221,7 +221,7 @@ export const PLANS: Record<PlanTier, PlanDefinition> = {
     locationUnitPriceMonthlyUsd: CLOUD_LOCATION_UNIT_PRICE_MONTHLY_USD,
     seatUnitPriceMonthlyUsd: CLOUD_SEAT_UNIT_PRICE_MONTHLY_USD,
     blurb:
-      "We host the managed PIMS: agent access, SMS-ready shared inbox, reporting, scoped API/webhooks, multi-location tools, and supported integration hooks. $99/mo or $790/yr per location, unlimited staff.",
+      "We host the managed PIMS: agent access, SMS-ready shared inbox, reporting, scoped API/webhooks, multi-location tools, and supported integration hooks. $79/mo or $790/yr per location, unlimited staff.",
     seatLimit: null, // unlimited staff under the flat model
     locationLimit: null, // billed by location quantity, not capped
     features: [...ALL_FEATURES],
@@ -261,7 +261,6 @@ export function tierForStripePrice(
   if (!normalizedPriceId) return null;
   const cloudPriceEnvs = [
     STRIPE_PRICE_CLOUD_LOCATION_ENV,
-    "STRIPE_PRICE_CLOUD_LOCATION_PREVIOUS",
     STRIPE_PRICE_CLOUD_LOCATION_ANNUAL_ENV,
     STRIPE_PRICE_CLOUD_USER_ENV,
     STRIPE_PRICE_CLOUD_LEGACY_ENV,
@@ -293,13 +292,10 @@ export function cloudLocationPriceIds(account: SubscriptionBillingAccount = "leg
   cadence: BillingCadence;
   priceId: string;
 }> {
-  const previous = stripePriceIdFromEnv(subscriptionBillingEnv("STRIPE_PRICE_CLOUD_LOCATION_PREVIOUS", account));
-  const prices = (["month", "year"] as const).flatMap((cadence) => {
+  return (["month", "year"] as const).flatMap((cadence) => {
     const priceId = cloudCheckoutPriceIds(cadence, account).locationPriceId;
     return priceId ? [{ cadence, priceId }] : [];
   });
-  if (previous) prices.push({ cadence: "month", priceId: previous });
-  return prices;
 }
 
 /** Map a configured Cloud location Price back to its billing cadence. */

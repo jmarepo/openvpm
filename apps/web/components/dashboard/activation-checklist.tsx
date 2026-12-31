@@ -274,7 +274,7 @@ export function ActivationChecklist() {
           {
             key: "billing",
             label: "Confirm billing is connected",
-            hint: "Review your plan and payment details. Cancel anytime.",
+            hint: "A saved card lets the trial convert without interrupting access. Cancel anytime.",
             done: !!subscriptionData.hasBillingAccount,
             href: "/settings?tab=billing",
           } as Milestone,

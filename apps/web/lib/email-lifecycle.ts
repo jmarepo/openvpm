@@ -15,12 +15,7 @@ import {
   RECOVERY_HOLD_BLOCK_MESSAGE,
 } from "@/lib/recovery-hold";
 
-type SendResult = {
-  success: boolean;
-  id?: string;
-  error?: string;
-  recipientRefused?: boolean;
-};
+type SendResult = { success: boolean; id?: string; error?: string };
 type ClaimedLifecycleEmail = { id: string };
 type LifecycleEmailCategory = "transactional" | "marketing";
 
@@ -49,9 +44,6 @@ export const LIFECYCLE_EMAIL_PENDING_RECLAIM_MS = 30 * 60 * 1000;
  * On a hard send failure we alert ops. For cron-triggered mail (`retryOnFail`)
  * we delete the claim so the next run retries; for webhook mail we keep it
  * (Stripe redelivers the event anyway) so customers never get duplicates.
- *
- * When the provider refuses the address itself, trying again cannot help. An
- * optional email then stays `failed`, with no retry and no alert.
  */
 export async function sendLifecycleEmail(
   opts: LifecycleEmailOptions,
@@ -138,15 +130,12 @@ export async function sendLifecycleEmail(
       return { sent: true, deduped: false };
     }
 
-    const refused = opts.category === "marketing" && result.recipientRefused;
-    if (!refused) {
-      await alertOps(
-        "Lifecycle email failed",
-        `${opts.emailType} practice=${opts.practiceId} recipient=${recipientReference(opts.to)}: ${result.error ?? "unknown error"}`,
-      );
-    }
+    await alertOps(
+      "Lifecycle email failed",
+      `${opts.emailType} practice=${opts.practiceId} recipient=${recipientReference(opts.to)}: ${result.error ?? "unknown error"}`,
+    );
 
-    if (opts.retryOnFail && !refused) {
+    if (opts.retryOnFail) {
       // Drop the claim so the next cron sweep can try again.
       await withSystem(db, (tx) =>
         tx.delete(communications).where(eq(communications.id, row.id)),
@@ -159,9 +148,7 @@ export async function sendLifecycleEmail(
           .where(eq(communications.id, row.id)),
       );
     }
-    return refused
-      ? { sent: false, deduped: false, suppressed: true }
-      : { sent: false, deduped: false };
+    return { sent: false, deduped: false };
   } catch (err) {
     await alertOps(
       "Lifecycle email error",

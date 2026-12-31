@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import { useEffect, useMemo, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
@@ -32,7 +31,7 @@ import { MigrationReviewChecklist } from "@/components/migration/migration-revie
 
 const PAGE_SIZE = 50;
 
-const SECTIONS = [
+const sections = [
   { id: "contacts", label: "Co-owners", icon: Users },
   { id: "appointments", label: "Appointments", icon: CalendarClock },
   { id: "medications", label: "Medications", icon: Pill },
@@ -41,7 +40,7 @@ const SECTIONS = [
   { id: "documents", label: "Documents", icon: FileText },
 ] as const;
 
-type ArchiveSection = (typeof SECTIONS)[number]["id"];
+type ArchiveSection = (typeof sections)[number]["id"];
 type ArchiveDetailData =
   inferRouterOutputs<AppRouter>["migrationArchive"]["detail"];
 
@@ -65,10 +64,6 @@ function titleCase(value: string): string {
 
 export default function MigrationArchivePage() {
   const formatCurrency = useCurrencyFormatter();
-  const { data: session } = useSession();
-  const sections = SECTIONS.filter(
-    ({ id }) => id !== "labs" || session?.user?.role !== "front_desk",
-  );
   const [section, setSection] = useState<ArchiveSection>("contacts");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -91,7 +86,7 @@ export default function MigrationArchivePage() {
     setSelectedId(null);
   }, [section, query]);
 
-  const activeSection = SECTIONS.find((item) => item.id === section)!;
+  const activeSection = sections.find((item) => item.id === section)!;
   const totalPages = Math.max(
     1,
     Math.ceil((list.data?.total ?? 0) / PAGE_SIZE),

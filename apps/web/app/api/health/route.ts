@@ -12,10 +12,6 @@ import {
   billingEnforced,
 } from "@/lib/billing/plans";
 import {
-  newSubscriptionBillingAccount,
-  subscriptionBillingEnv,
-} from "@/lib/billing/stripe-accounts";
-import {
   hostedRlsRoleViolations,
   inspectHostedRlsRole,
   shouldAssertHostedRlsRole,
@@ -77,15 +73,6 @@ const HOSTED_BILLING_ENV_NAMES = [
   "STRIPE_SUBSCRIPTION_WEBHOOK_SECRET",
   STRIPE_PRICE_CLOUD_LOCATION_ENV,
   STRIPE_PRICE_CLOUD_LOCATION_ANNUAL_ENV,
-];
-// Signup needs these on whichever Stripe account new clinics join. Without one
-// of them Checkout refuses to open, so catch it here and not at a signup.
-const NEW_CLINIC_BILLING_ENV_NAMES = [
-  "STRIPE_SECRET_KEY",
-  "STRIPE_SUBSCRIPTION_WEBHOOK_SECRET",
-  STRIPE_PRICE_CLOUD_LOCATION_ENV,
-  STRIPE_PRICE_CLOUD_LOCATION_ANNUAL_ENV,
-  "STRIPE_COUPON_FIRST_MONTH",
 ];
 const HOSTED_SUBSCRIPTION_TAX_ENV_NAME = "STRIPE_TAX_ENABLED";
 
@@ -193,35 +180,6 @@ function hostedEnvCheck(
           } missing`
         : presentDetail,
   };
-}
-
-function hostedBillingCheck(): { ok: boolean; detail: string } {
-  const account = newSubscriptionBillingAccount();
-  const names = new Set([
-    ...HOSTED_BILLING_ENV_NAMES,
-    ...NEW_CLINIC_BILLING_ENV_NAMES.map((name) =>
-      subscriptionBillingEnv(name, account),
-    ),
-    ...(account === "openvpm"
-      ? ["STRIPE_OPENVPM_BILLING_PORTAL_CONFIGURATION"]
-      : []),
-  ]);
-  const check = hostedEnvCheck([...names], "Hosted billing envs present");
-  if (!check.ok) return check;
-
-  // A price change moves the old price to its own setting. Finding the same
-  // price in both means the new one was never put in place.
-  const price = subscriptionBillingEnv(STRIPE_PRICE_CLOUD_LOCATION_ENV, account);
-  const previous = subscriptionBillingEnv(
-    "STRIPE_PRICE_CLOUD_LOCATION_PREVIOUS",
-    account,
-  );
-  return envValue(price) === envValue(previous)
-    ? {
-        ok: false,
-        detail: "The current monthly price is still the previous one",
-      }
-    : check;
 }
 
 async function hostedEmailCheck(): Promise<{ ok: boolean; detail: string }> {
@@ -588,7 +546,7 @@ async function hostedSmsRolloutCheck(): Promise<{
   };
 }
 
-async function checkHealth() {
+export async function GET() {
   const startedAt = Date.now();
   const checks: Record<
     string,
@@ -683,7 +641,10 @@ async function checkHealth() {
       "Hosted core envs present",
     );
     checks.hostedAppUrls = hostedAppUrlCheck();
-    checks.hostedBilling = hostedBillingCheck();
+    checks.hostedBilling = hostedEnvCheck(
+      HOSTED_BILLING_ENV_NAMES,
+      "Hosted billing envs present",
+    );
     checks.hostedSubscriptionTax = hostedSubscriptionTaxCheck();
     const hostedStorageEnv = hostedStorageEnvCheck();
     checks.hostedStorage = hostedStorageEnv.ok
@@ -769,33 +730,17 @@ async function checkHealth() {
   // Advisory checks are excluded from the readiness gate (status code) but are
   // still returned so operators can see what's intentionally deferred.
   const ok = Object.values(checks).every((check) => check.advisory || check.ok);
-  return {
-    ok,
-    service: "openvpm-web",
-    mode: billingEnforced() ? "hosted" : "self-host",
-    checks,
-    latencyMs: Date.now() - startedAt,
-  };
-}
-
-const SHARE_CHECK_MS = 10_000;
-let latest: { startedAt: number; health: ReturnType<typeof checkHealth> } | null =
-  null;
-
-export async function GET() {
-  // Anyone can ask, and every check asks the database and storage. Whoever
-  // asks while one is under way gets its answer, unless that one is stuck.
-  if (!latest || Date.now() - latest.startedAt > SHARE_CHECK_MS) {
-    const check = { startedAt: Date.now(), health: checkHealth() };
-    latest = check;
-    const done = () => {
-      if (latest === check) latest = null;
-    };
-    check.health.then(done, done);
-  }
-  const health = await latest.health;
-  return NextResponse.json(health, {
-    status: health.ok ? 200 : 503,
-    headers: { "Cache-Control": "no-store, max-age=0" },
-  });
+  return NextResponse.json(
+    {
+      ok,
+      service: "openvpm-web",
+      mode: billingEnforced() ? "hosted" : "self-host",
+      checks,
+      latencyMs: Date.now() - startedAt,
+    },
+    {
+      status: ok ? 200 : 503,
+      headers: { "Cache-Control": "no-store, max-age=0" },
+    },
+  );
 }
