@@ -443,6 +443,11 @@ export const paymentMethodEnum = pgEnum("payment_method", [
   "check",
   "online",
   "other",
+  "card",
+  "venmo",
+  "zelle",
+  "cash_app",
+  "paypal",
 ]);
 
 export const payments = pgTable(

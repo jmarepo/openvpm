@@ -3247,7 +3247,20 @@ export const billingRouter = createRouter({
         invoiceId: z.string().guid(),
         operationId: z.string().guid(),
         amount: paymentAmountSchema,
-        method: z.enum(["cash", "credit_card", "debit_card", "check", "online", "other"]),
+        method: z.enum([
+          "cash",
+          "card",
+          "check",
+          "venmo",
+          "zelle",
+          "cash_app",
+          "paypal",
+          // Earlier values, still accepted for existing API callers.
+          "credit_card",
+          "debit_card",
+          "online",
+          "other",
+        ]),
         notes: billingNotesInput,
       })
     )

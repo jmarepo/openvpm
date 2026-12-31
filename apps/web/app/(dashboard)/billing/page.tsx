@@ -64,12 +64,22 @@ const STATUS_STYLES: Record<string, string> = {
 
 const PAYMENT_METHODS = [
   { label: "Cash", value: "cash" },
-  { label: "Credit Card", value: "credit_card" },
-  { label: "Debit Card", value: "debit_card" },
+  { label: "Card", value: "card" },
   { label: "Check", value: "check" },
-  { label: "Online", value: "online" },
-  { label: "Other", value: "other" },
+  { label: "Venmo", value: "venmo" },
+  { label: "Zelle Pay", value: "zelle" },
+  { label: "Cash App", value: "cash_app" },
+  { label: "PayPal", value: "paypal" },
 ] as const;
+
+// Methods no longer offered at the counter still appear in payment history.
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  ...Object.fromEntries(PAYMENT_METHODS.map((m) => [m.value, m.label])),
+  credit_card: "Credit Card",
+  debit_card: "Debit Card",
+  online: "Online",
+  other: "Other",
+};
 
 const BILLING_ACTION_REASON_MIN_LENGTH = 5;
 const BILLING_ACTION_REASON_MAX_LENGTH = 500;
@@ -1989,8 +1999,8 @@ function PaymentSection({
                 >
                   {formatCurrency(payment.amount)}
                 </td>
-                <td className="py-2 capitalize text-muted-foreground">
-                  {payment.method?.replace(/_/g, " ") ?? "\u2014"}
+                <td className="py-2 text-muted-foreground">
+                  {PAYMENT_METHOD_LABELS[payment.method] ?? payment.method ?? "\u2014"}
                 </td>
                 <td className="py-2 text-muted-foreground">
                   {payment.receivedByName ?? "\u2014"}

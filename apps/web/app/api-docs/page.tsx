@@ -574,7 +574,7 @@ const sections: Section[] = [
         input: `{
   invoiceId: string,
   amount: number,
-  method: "cash" | "credit_card" | "debit_card" | "check" | "online" | "other",
+  method: "cash" | "card" | "check" | "venmo" | "zelle" | "cash_app" | "paypal" | "credit_card" | "debit_card" | "online" | "other",
   notes?: string
 }`,
         response: `Payment`,
