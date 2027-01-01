@@ -883,6 +883,13 @@
       "when": 1798408830305,
       "tag": "0125_add_barns",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798678734533,
+      "tag": "0126_add_payment_methods",
+      "breakpoints": true
     }
   ]
 }
