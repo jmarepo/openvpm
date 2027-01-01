@@ -1,3 +1,95 @@
+## Customizations in this fork
+
+This fork adds features for a solo equine practice doing chiropractic and acupuncture farm calls, on top of the original [OpenVPM](https://github.com/evangauer/openvpm).
+
+### Barns
+
+Group patients by where they are kept, so you can open a barn and see every horse there.
+
+- A **Barns** menu item with search and a patient count per barn.
+- Barn records hold name, address, contact name and phone, and access notes (gate code, parking).
+- The barn page lists each horse with its owner and phone number, and lets you add or remove horses.
+- A barn can be chosen when creating or editing a patient, and the patient chart links to it.
+- Each patient has one current barn. Move history is not tracked.
+- Deceased patients are left out of barn lists and counts.
+- Barns are included in practice backup and restore. Older backups still restore.
+- Barns are separate from **Locations**, which are the practice's own branches.
+
+#### Barn permissions
+
+| Action | Who |
+|---|---|
+| View barns | All roles |
+| Add and edit barns, assign horses | Admin, Veterinarian, Technician, Front Desk |
+| Delete barns | Admin |
+
+Deleting a barn keeps its patients and clears their barn.
+
+### Streamlined field visit
+
+An optional, shorter Field Visit screen, designed for phones. Turn it on at **Settings → Practice Info → Ambulatory workspace → Use streamlined field visit**.
+
+The screen has:
+
+- Patient, owner, barn, allergy warning and a link to the patient chart
+- Photos taken or chosen on the device and attached to the visit (for example, a paper treatment form)
+- Optional SOAP notes
+- Charge entry
+- A finish button
+
+It leaves out vitals, problems, vaccines, prescriptions, home-care instructions, follow-up and owner handoff checks.
+
+Things that behave differently:
+
+- When an Admin finishes a visit that has charges, the invoice is marked sent and opens for payment. Charges are then locked; to correct them, void the invoice and make a new one.
+- A saved SOAP draft is signed automatically when the visit is finished.
+- The appointment overlap check is skipped, so several horses can be seen back to back.
+- Anything performed but not yet billed or resolved still blocks finishing.
+- With the option off, the original Field Visit screen is used.
+
+### Veterinarian charge entry
+
+Veterinarians can add and change charges on a visit's unpaid draft invoice, on both visit screens.
+
+| Action | Admin | Front Desk | Veterinarian |
+|---|---|---|---|
+| Enter visit charges | Yes | Yes | Yes |
+| Mark invoice sent and take payment | Yes | Yes | No |
+| Create estimates or non-visit invoices | Yes | Yes | No |
+
+A solo vet who takes payment at the barn should use an **Admin** account.
+
+### Payment methods
+
+The payment method list used when recording a payment in Billing now offers:
+
+- Cash
+- Card (replaces separate Credit Card and Debit Card options)
+- Check
+- Venmo
+- Zelle Pay
+- Cash App
+- PayPal
+
+Online and Other are no longer offered in the list. Existing payments keep
+their original method and still display in payment history. The server still
+accepts the earlier values, and Stripe online payments are still recorded as
+Online.
+
+The offline field-visit screen has its own Cash and Check options, which are
+unchanged.
+
+### Setup and upgrading
+
+The streamlined visit needs the ambulatory workspace to be enabled on the server:
+
+```
+AMBULATORY_WORKSPACE_ENABLED=true
+```
+
+Then turn on the ambulatory workspace and the streamlined field visit in Settings.
+
+
 <p align="center">
   <img src="apps/web/public/favicon.svg" alt="OpenVPM paw mark" width="88" height="88" />
 </p>
