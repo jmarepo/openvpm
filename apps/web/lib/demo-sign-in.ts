@@ -1,6 +1,7 @@
+import { AUTH_EMAIL_MAX_LENGTH } from "./auth-input-policy";
 import { DEMO_ROLE_OPTIONS, type DemoSwitcherRole } from "./demo-role-switcher";
 
-type Input = { role: DemoSwitcherRole; anonymousId?: string };
+type Input = { email: string; role: DemoSwitcherRole; anonymousId?: string };
 type Dependencies = {
   fetch: typeof fetch;
   signIn: (
@@ -11,6 +12,14 @@ type Dependencies = {
 
 /** The signed, server-issued gate must succeed before role authentication. */
 export async function signInToDemo(input: Input, dependencies: Dependencies) {
+  const email = input.email.trim().toLowerCase();
+  if (
+    !email ||
+    email.length > AUTH_EMAIL_MAX_LENGTH ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new Error("Add a valid email address.");
+  }
   if (!DEMO_ROLE_OPTIONS.some(({ value }) => value === input.role)) {
     throw new Error("Choose a demo role.");
   }
@@ -22,7 +31,7 @@ export async function signInToDemo(input: Input, dependencies: Dependencies) {
     response = await request("/api/demo-access", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ anonymousId: input.anonymousId }),
+      body: JSON.stringify({ email, anonymousId: input.anonymousId }),
     });
   } catch {
     throw new Error(unavailable);

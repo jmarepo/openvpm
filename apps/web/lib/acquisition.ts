@@ -5,8 +5,6 @@ const FUNNEL_ID_RE =
 
 export interface SignupAcquisition {
   source?: string;
-  /** Original campaign source when different from the CTA placement. */
-  utmSource?: string;
   medium?: string;
   campaign?: string;
   funnelId?: string;
@@ -26,8 +24,7 @@ function clean(value: string | null): string | undefined {
 export function acquisitionFromSearchParams(
   params: SearchParamsReader
 ): SignupAcquisition | undefined {
-  const utmSource = clean(params.get("utm_source"));
-  const source = clean(params.get("source")) ?? utmSource;
+  const source = clean(params.get("source")) ?? clean(params.get("utm_source"));
   const medium = clean(params.get("utm_medium"));
   const campaign = clean(params.get("utm_campaign"));
   const funnelId = clean(params.get("funnel_id"));
@@ -38,7 +35,6 @@ export function acquisitionFromSearchParams(
   if (!source && !medium && !campaign && !validFunnelId) return undefined;
   return {
     source,
-    ...(utmSource && utmSource !== source ? { utmSource } : {}),
     medium,
     campaign,
     ...(validFunnelId ? { funnelId: validFunnelId } : {}),

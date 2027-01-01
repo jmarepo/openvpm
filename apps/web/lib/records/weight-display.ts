@@ -1,36 +1,27 @@
 import {
-  weightEntryText,
-  weightInputToKilograms,
-  type WeightUnit,
-} from "@/lib/clinic-units";
-import {
-  PATIENT_WEIGHT_MAX_KG,
-  PATIENT_WEIGHT_MIN_KG,
-} from "@/lib/records/patient-weight-policy";
+  kilogramsToPounds,
+  poundsToKilograms,
+  roundClinicalMeasurement,
+  type MeasurementSystem,
+} from "@/lib/ambulatory-workspace";
 
-export function weightDisplayInput(weightKg: string, unit: WeightUnit): string {
-  return unit === "kg" ? weightKg : weightEntryText(weightKg, unit);
-}
-
-export function isUnchangedWeight(
-  value: string,
-  originalKg: string,
-  unit: WeightUnit,
-): boolean {
-  return value.trim() === weightDisplayInput(originalKg, unit);
+export function weightDisplayInput(
+  weightKg: string,
+  measurementSystem: MeasurementSystem,
+): string {
+  return measurementSystem === "us_customary"
+    ? String(roundClinicalMeasurement(kilogramsToPounds(Number(weightKg)), 3))
+    : weightKg;
 }
 
 /** Avoid changing a stored measurement from rounding when only its date is corrected. */
 export function correctedWeightKilograms(
   value: string,
   originalKg: string,
-  unit: WeightUnit,
+  measurementSystem: MeasurementSystem,
 ): string {
-  if (isUnchangedWeight(value, originalKg, unit)) return originalKg;
-  return weightInputToKilograms(
-    value,
-    unit,
-    PATIENT_WEIGHT_MIN_KG,
-    PATIENT_WEIGHT_MAX_KG,
-  );
+  if (value.trim() === weightDisplayInput(originalKg, measurementSystem))
+    return originalKg;
+  if (measurementSystem === "metric" || !value.trim()) return value.trim();
+  return String(roundClinicalMeasurement(poundsToKilograms(Number(value)), 3));
 }

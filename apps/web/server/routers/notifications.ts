@@ -1421,7 +1421,6 @@ export const notificationsRouter = createRouter({
     }),
 
   sendVaccinationReminders: protectedProcedure
-    .meta({ keepWritesOnFailure: true })
     .use(requireRole("admin", "veterinarian", "front_desk"))
     .input(
       z.object({

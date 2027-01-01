@@ -13,9 +13,6 @@ const COUNTRY_LOCALE: Record<string, string> = {
   IT: "it-IT",
   JP: "ja-JP",
   MX: "es-MX",
-  VE: "es-VE",
-  CO: "es-CO",
-  AR: "es-AR",
 };
 
 export function localeForCountry(country?: string | null): string {

@@ -7,3 +7,9 @@ node_modules
 .github
 .vscode
 .claude
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+!**/.env.example
+**/.turbo

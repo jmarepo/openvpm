@@ -5,7 +5,7 @@ import type { Database } from "@openpims/db/client";
 import { webhooks } from "@openpims/db";
 import { alertOps } from "@/lib/alerts";
 import { withSystem } from "@/lib/tenant-db";
-import { postWebhook } from "@/lib/webhook-delivery";
+import { isWebhookDeliveryUrl } from "@/lib/webhook-urls";
 import { lockPracticeForExternalSideEffects } from "@/lib/recovery-hold";
 
 export const WEBHOOK_DELIVERY_TIMEOUT_MS = 10_000;
@@ -59,6 +59,10 @@ export async function dispatchWebhookEvent(
 
       const requests = matching.map(async (wh) => {
         try {
+          if (!isWebhookDeliveryUrl(wh.url)) {
+            throw new Error("Invalid webhook delivery URL");
+          }
+
           const signature = createHmac("sha256", wh.secret)
             .update(body)
             .digest("hex");
@@ -69,26 +73,26 @@ export async function dispatchWebhookEvent(
             WEBHOOK_DELIVERY_TIMEOUT_MS,
           );
           try {
-            await postWebhook(
-              wh.url,
-              {
+            const res = await fetch(wh.url, {
+              method: "POST",
+              headers: {
                 "Content-Type": "application/json",
                 "X-Webhook-Event": event,
                 "X-Webhook-Signature": signature,
               },
               body,
-              controller.signal,
-            );
+              signal: controller.signal,
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
           } finally {
             clearTimeout(timeout);
           }
           return true;
-        } catch {
-          // URLs and transport errors may contain credentials or destinations.
-          console.error("[WebhookDispatcher] Delivery failed", {
-            event,
-            webhookId: wh.id,
-          });
+        } catch (err) {
+          console.error(
+            `[WebhookDispatcher] Failed to deliver ${event} to ${wh.url}:`,
+            err,
+          );
           return false;
         }
       });

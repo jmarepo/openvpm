@@ -1,34 +1,10 @@
-/** "incomplete": the sender hung up or went quiet before the end. */
-type RefusedBody = { ok: false; reason: "too_large" | "incomplete" };
-
 export type ReadRequestBytesResult =
-  | { ok: true; bytes: Uint8Array<ArrayBuffer> }
-  | RefusedBody;
+  | { ok: true; bytes: Uint8Array }
+  | { ok: false };
 
-export type ReadRequestTextResult = { ok: true; text: string } | RefusedBody;
-
-/** A sender that goes quiet for this long is treated like one that hung up. */
-export const REQUEST_BODY_SILENCE_MS = 30_000;
-
-/** The next piece, or null when the rest is not going to arrive. */
-async function nextChunk(
-  reader: ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>
-) {
-  let quiet: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      reader.read().catch(() => null),
-      new Promise<null>((resolve) => {
-        quiet = setTimeout(() => {
-          resolve(null);
-          reader.cancel().catch(() => undefined);
-        }, REQUEST_BODY_SILENCE_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(quiet);
-  }
-}
+export type ReadRequestTextResult =
+  | { ok: true; text: string }
+  | { ok: false };
 
 export async function readRequestBytesWithLimit(
   request: Request,
@@ -39,21 +15,20 @@ export async function readRequestBytesWithLimit(
   }
 
   const reader = request.body.getReader();
-  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  const chunks: Uint8Array[] = [];
   let bytes = 0;
 
   while (true) {
-    const chunk = await nextChunk(reader);
-    if (!chunk) return { ok: false, reason: "incomplete" };
-    if (chunk.done) break;
+    const { done, value } = await reader.read();
+    if (done) break;
 
-    bytes += chunk.value.byteLength;
+    bytes += value.byteLength;
     if (bytes > maxBytes) {
       await reader.cancel().catch(() => undefined);
-      return { ok: false, reason: "too_large" };
+      return { ok: false };
     }
 
-    chunks.push(chunk.value);
+    chunks.push(value);
   }
 
   if (chunks.length === 1) {
@@ -75,22 +50,9 @@ export async function readRequestTextWithLimit(
   maxBytes: number
 ): Promise<ReadRequestTextResult> {
   const body = await readRequestBytesWithLimit(request, maxBytes);
-  if (!body.ok) return body;
+  if (!body.ok) {
+    return { ok: false };
+  }
 
   return { ok: true, text: new TextDecoder().decode(body.bytes) };
-}
-
-/** The fields and files of a multipart body, or null when it is damaged. */
-export async function parseFormBody(
-  request: Request,
-  bytes: Uint8Array<ArrayBuffer>
-): Promise<FormData | null> {
-  const contentType = request.headers.get("content-type") ?? "";
-  try {
-    return await new Response(bytes, {
-      headers: { "content-type": contentType },
-    }).formData();
-  } catch {
-    return null;
-  }
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { eq, and, isNull, sql } from "drizzle-orm";
+import { eq, and, isNull, inArray, sql } from "drizzle-orm";
 import { createRouter, protectedProcedure, requireRole } from "../trpc";
 import {
   clients,
@@ -17,7 +17,6 @@ import {
   services,
 } from "@openpims/db";
 import { db as rootDb, type Database } from "@openpims/db/client";
-import { insertInBatches } from "@/lib/db/batches";
 import {
   type ClientImportRecord,
   type PatientImportRecord,
@@ -2759,7 +2758,8 @@ export const dataRouter = createRouter({
       );
 
     // Fetch items for each invoice
-    const itemsByInvoice = new Map<
+    const invoiceIds = invoiceRows.map((r) => r.invoiceId);
+    let itemsByInvoice: Record<
       string,
       {
         description: string;
@@ -2768,9 +2768,9 @@ export const dataRouter = createRouter({
         total: string;
         taxable: boolean;
       }[]
-    >(invoiceRows.map((row) => [row.invoiceId, []]));
+    > = {};
 
-    if (itemsByInvoice.size > 0) {
+    if (invoiceIds.length > 0) {
       const allItems = await ctx.db
         .select({
           invoiceId: invoiceItems.invoiceId,
@@ -2783,6 +2783,7 @@ export const dataRouter = createRouter({
         .from(invoiceItems)
         .where(
           and(
+            inArray(invoiceItems.invoiceId, invoiceIds),
             sql`exists (
               select 1
               from ${invoices}
@@ -2795,14 +2796,25 @@ export const dataRouter = createRouter({
           ),
         );
 
-      for (const { invoiceId, ...item } of allItems) {
-        itemsByInvoice.get(invoiceId)?.push(item);
+      for (const item of allItems) {
+        if (invoiceIds.includes(item.invoiceId)) {
+          if (!itemsByInvoice[item.invoiceId]) {
+            itemsByInvoice[item.invoiceId] = [];
+          }
+          itemsByInvoice[item.invoiceId].push({
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            total: item.total,
+            taxable: item.taxable,
+          });
+        }
       }
     }
 
     return invoiceRows.map((row) => ({
       ...row,
-      items: itemsByInvoice.get(row.invoiceId) ?? [],
+      items: itemsByInvoice[row.invoiceId] ?? [],
     }));
   }),
 
@@ -2982,11 +2994,9 @@ export const dataRouter = createRouter({
       );
 
       if (rows.length > 0) {
-        await insertInBatches(
-          ctx.db,
-          clients,
-          rows.map((row) => ({ ...row, practiceId: ctx.practiceId })),
-        );
+        await ctx.db
+          .insert(clients)
+          .values(rows.map((row) => ({ ...row, practiceId: ctx.practiceId })));
         await recordActivationAfterClientCreated(
           ctx.db,
           ctx.practiceId,
@@ -3047,11 +3057,9 @@ export const dataRouter = createRouter({
       );
 
       if (rows.length > 0) {
-        await insertInBatches(
-          ctx.db,
-          patients,
-          rows.map((row) => ({ ...row, practiceId: ctx.practiceId })),
-        );
+        await ctx.db
+          .insert(patients)
+          .values(rows.map((row) => ({ ...row, practiceId: ctx.practiceId })));
       }
 
       return { imported: rows.length, errors };
@@ -3221,14 +3229,14 @@ export const dataRouter = createRouter({
           }
         }
 
-        await insertInBatches(
-          tx,
-          clients,
-          plan.rows.map((client) => ({
-            ...client,
-            practiceId: ctx.practiceId,
-          })),
-        );
+        if (plan.rows.length > 0) {
+          await tx.insert(clients).values(
+            plan.rows.map((client) => ({
+              ...client,
+              practiceId: ctx.practiceId,
+            })),
+          );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,
@@ -3418,14 +3426,14 @@ export const dataRouter = createRouter({
           }
         }
 
-        await insertInBatches(
-          tx,
-          patients,
-          plan.rows.map((patient) => ({
-            ...patient,
-            practiceId: ctx.practiceId,
-          })),
-        );
+        if (plan.rows.length > 0) {
+          await tx.insert(patients).values(
+            plan.rows.map((patient) => ({
+              ...patient,
+              practiceId: ctx.practiceId,
+            })),
+          );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,
@@ -3574,11 +3582,13 @@ export const dataRouter = createRouter({
             migrationRunId: input.previewToken!,
           };
         }
-        await insertInBatches(
-          tx,
-          vaccinationRecords,
-          plan.rows.map((v) => ({ ...v, practiceId: ctx.practiceId })),
-        );
+        if (plan.rows.length > 0) {
+          await tx
+            .insert(vaccinationRecords)
+            .values(
+              plan.rows.map((v) => ({ ...v, practiceId: ctx.practiceId })),
+            );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,
@@ -3728,20 +3738,20 @@ export const dataRouter = createRouter({
             migrationRunId: input.previewToken!,
           };
         }
-        await insertInBatches(
-          tx,
-          soapNotes,
-          plan.rows.map((n) => ({
-            ...n,
-            practiceId: ctx.practiceId,
-            ...finalizedSoapInsertValues({
-              actor: { id: ctx.user.id, name: ctx.user.name },
-              sections: n,
-              finalizedAt: n.createdAt,
-              imported: true,
-            }),
-          })),
-        );
+        if (plan.rows.length > 0) {
+          await tx.insert(soapNotes).values(
+            plan.rows.map((n) => ({
+              ...n,
+              practiceId: ctx.practiceId,
+              ...finalizedSoapInsertValues({
+                actor: { id: ctx.user.id, name: ctx.user.name },
+                sections: n,
+                finalizedAt: n.createdAt,
+                imported: true,
+              }),
+            })),
+          );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,
@@ -3885,14 +3895,14 @@ export const dataRouter = createRouter({
             migrationRunId: input.previewToken!,
           };
         }
-        await insertInBatches(
-          tx,
-          careReminders,
-          plan.rows.map((reminder) => ({
-            ...reminder,
-            practiceId: ctx.practiceId,
-          })),
-        );
+        if (plan.rows.length > 0) {
+          await tx.insert(careReminders).values(
+            plan.rows.map((reminder) => ({
+              ...reminder,
+              practiceId: ctx.practiceId,
+            })),
+          );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,
@@ -3962,14 +3972,14 @@ export const dataRouter = createRouter({
             migrationRunId: input.previewToken!,
           };
         }
-        await insertInBatches(
-          tx,
-          services,
-          plan.rows.map((service) => ({
-            ...service,
-            practiceId: ctx.practiceId,
-          })),
-        );
+        if (plan.rows.length > 0) {
+          await tx.insert(services).values(
+            plan.rows.map((service) => ({
+              ...service,
+              practiceId: ctx.practiceId,
+            })),
+          );
+        }
         await finishCsvImportRun(
           migrationDb,
           ctx.practiceId,

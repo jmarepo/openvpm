@@ -19,14 +19,13 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
 COPY --from=deps /app/packages/db/node_modules ./packages/db/node_modules
-COPY --from=deps /app/packages/config/node_modules ./packages/config/node_modules
-COPY --from=deps /app/packages/email/node_modules ./packages/email/node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
 # The default heap on a 4 GiB builder is too small for Next's type-check worker.
 # Keep the larger heap scoped to this build; the runtime uses Node's defaults.
 ARG BUILD_NODE_OPTIONS="--max-old-space-size=3072"
+RUN CI=true pnpm install --frozen-lockfile
 RUN NODE_OPTIONS="$BUILD_NODE_OPTIONS" pnpm --filter @openpims/web build
 
 # --- Runner ---

@@ -2,7 +2,6 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { db } from "@openpims/db/client";
 import { authenticateApiKey, hasScope } from "@/lib/api-auth";
-import { assistantRunChanges, recordApiKeyAudit } from "@/lib/audit";
 import { withTenant } from "@/lib/tenant-db";
 import {
   withErrorHandling,
@@ -70,7 +69,7 @@ export async function POST(req: Request) {
         );
         if (!activePractice.ok) return activePractice.response;
 
-        const run = await runAgent({
+        return runAgent({
           instruction: parsed.data.instruction,
           allowWrites: parsed.data.allow_writes,
           apiKeyScopes: auth.ctx.scopes,
@@ -82,13 +81,6 @@ export async function POST(req: Request) {
             postCommitEffect: (effect) => postCommitEffects.push(effect),
           },
         });
-        await recordApiKeyAudit(tx, auth.ctx, req, {
-          entityType: "agent",
-          action: "run",
-          entityId: null,
-          changes: assistantRunChanges(parsed.data.allow_writes, run),
-        });
-        return run;
       });
       if (result instanceof NextResponse) return result;
       for (const effect of postCommitEffects) {

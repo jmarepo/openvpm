@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { isRetryableUploadStatus } from "@/lib/managed-upload-attempt";
 
 const ROUTE_SOURCE = readFileSync(
   fileURLToPath(new URL("./route.ts", import.meta.url)),
@@ -169,9 +168,6 @@ vi.mock("@/lib/request-body", async (importOriginal) => {
 });
 
 const { POST } = await import("./route");
-const { withStoringSlot, withUploadSlot } = await import(
-  "@/lib/upload-slots"
-);
 
 const TOKEN = "ab".repeat(32);
 const IDEMPOTENCY_KEY = "00000000-0000-4000-8000-000000000099";
@@ -222,8 +218,6 @@ function queueValidContext(
         : input.appointmentId,
   });
   mocks.selectResults.push(
-    // Looked up before the photo is read, and again once it has arrived.
-    [session],
     [session],
     [{ id: mocks.captureSessionId }],
     [{ id: mocks.patientId }],
@@ -386,21 +380,16 @@ describe("POST /api/capture/[token]", () => {
   });
 
   it("rejects missing, non-image, and spoofed image payloads", async () => {
-    const queueOpenLink = () =>
-      mocks.selectResults.push(
-        [mocks.captureSession()],
-        [mocks.captureSession()],
-      );
-    queueOpenLink();
+    mocks.selectResults.push([mocks.captureSession()]);
     expect((await call(TOKEN)).status).toBe(400);
 
-    queueOpenLink();
+    mocks.selectResults.push([mocks.captureSession()]);
     const pdf = new File([new TextEncoder().encode("%PDF-1.7\n")], "lab.pdf", {
       type: "application/pdf",
     });
     expect((await call(TOKEN, pdf)).status).toBe(400);
 
-    queueOpenLink();
+    mocks.selectResults.push([mocks.captureSession()]);
     const fake = new File(
       [new TextEncoder().encode("<html></html>")],
       "fake.png",
@@ -417,16 +406,14 @@ describe("POST /api/capture/[token]", () => {
   });
 
   it.each([
-    ["link after the photo arrived", 1],
-    ["capture session", 2],
-    ["patient", 3],
-    ["creator", 4],
-    ["appointment", 5],
+    ["capture session", 1],
+    ["patient", 2],
+    ["creator", 3],
+    ["appointment", 4],
   ])(
     "404s when the exact active %s ownership check fails",
     async (_label, missAt) => {
       const results: unknown[][] = [
-        [mocks.captureSession()],
         [mocks.captureSession()],
         [{ id: mocks.captureSessionId }],
         [{ id: mocks.patientId }],
@@ -510,10 +497,10 @@ describe("POST /api/capture/[token]", () => {
       };
     });
 
-    let systemTransactionsFinished = 0;
-    mocks.withSystem.mockImplementation(async (_db, fn) => {
+    let systemTransactionFinished = false;
+    mocks.withSystem.mockImplementationOnce(async (_db, fn) => {
       const result = await fn(mocks.tx);
-      systemTransactionsFinished += 1;
+      systemTransactionFinished = true;
       return result;
     });
 
@@ -521,135 +508,13 @@ describe("POST /api/capture/[token]", () => {
     await vi.waitFor(() => {
       expect(mocks.putAndVerifyManagedUpload).toHaveBeenCalledTimes(1);
     });
-    // The first transaction only checked the link; the second is still open.
-    expect(mocks.lockPracticeForExternalSideEffects).toHaveBeenCalledTimes(2);
-    expect(systemTransactionsFinished).toBe(1);
+    expect(mocks.lockPracticeForExternalSideEffects).toHaveBeenCalledTimes(1);
+    expect(systemTransactionFinished).toBe(false);
 
     releaseProvider();
     expect((await responsePromise).status).toBe(201);
     expect(mocks.finalizeManagedUploadManifest).toHaveBeenCalledTimes(1);
-    expect(systemTransactionsFinished).toBe(2);
-  });
-
-  it("holds no database connection while a slow phone sends its photo", async () => {
-    queueValidContext();
-    let open = 0;
-    const counted = async (run: () => unknown) => {
-      open += 1;
-      try {
-        return await run();
-      } finally {
-        open -= 1;
-      }
-    };
-    mocks.withSystem.mockImplementation((_db, fn) =>
-      counted(() => fn(mocks.tx)),
-    );
-
-    const sent = captureRequest(TOKEN, pngFile()) as unknown as Request;
-    const bytes = new Uint8Array(await sent.arrayBuffer());
-    let sendRest!: () => void;
-    const rest = new Promise<void>((resolve) => {
-      sendRest = resolve;
-    });
-    // Waits to be asked for, so `reading` means the route has started on it.
-    let reading = false;
-    const slow = new Request(sent.url, {
-      method: "POST",
-      headers: sent.headers,
-      body: new ReadableStream(
-        {
-          async pull(controller) {
-            reading = true;
-            await rest;
-            controller.enqueue(bytes);
-            controller.close();
-          },
-        },
-        { highWaterMark: 0 },
-      ),
-      duplex: "half",
-    } as RequestInit & { duplex: "half" });
-
-    const responsePromise = POST(slow as never, {
-      params: Promise.resolve({ token: TOKEN }),
-    });
-    await vi.waitFor(() => expect(reading).toBe(true));
-    expect(open).toBe(0);
-
-    sendRest();
-    expect((await responsePromise).status).toBe(201);
-    expect(open).toBe(0);
-  });
-
-  it("asks to try again when a photo doesn't arrive whole", async () => {
-    queueValidContext();
-    const sent = captureRequest(TOKEN, pngFile()) as unknown as Request;
-    const cutShort = new Request(sent.url, {
-      method: "POST",
-      headers: sent.headers,
-      body: new ReadableStream({
-        pull(controller) {
-          controller.error(new Error("aborted"));
-        },
-      }),
-      duplex: "half",
-    } as RequestInit);
-    const response = await POST(cutShort as never, {
-      params: Promise.resolve({ token: TOKEN }),
-    });
-    expect(response.status).toBe(408);
-    expect(isRetryableUploadStatus(response.status)).toBe(true);
-    await expect(response.json()).resolves.toEqual({
-      error: "That upload didn't arrive whole. Try again.",
-    });
-    expect(mocks.reserveManagedUpload).not.toHaveBeenCalled();
-  });
-
-  it("leaves a link's fifth photo unread until one of the others is stored", async () => {
-    queueValidContext();
-    let storeOthers!: () => void;
-    const others = new Promise<void>((resolve) => {
-      storeOthers = resolve;
-    });
-    for (let photo = 1; photo <= 4; photo += 1) {
-      void withUploadSlot(`capture:${TOKEN}`, () => others);
-    }
-
-    const request = captureRequest(TOKEN, pngFile()) as unknown as Request;
-    const responsePromise = POST(request as never, {
-      params: Promise.resolve({ token: TOKEN }),
-    });
-    await vi.waitFor(() => expect(mocks.rateLimit).toHaveBeenCalledTimes(2));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(request.bodyUsed).toBe(false);
-
-    storeOthers();
-    expect((await responsePromise).status).toBe(201);
-  });
-
-  it("receives a photo while others are stored, and then waits without a connection", async () => {
-    queueValidContext();
-    let storeOthers!: () => void;
-    const others = new Promise<void>((resolve) => {
-      storeOthers = resolve;
-    });
-    for (let photo = 1; photo <= 3; photo += 1) {
-      void withStoringSlot(`capture:${TOKEN}`, () => others);
-    }
-
-    const request = captureRequest(TOKEN, pngFile()) as unknown as Request;
-    const responsePromise = POST(request as never, {
-      params: Promise.resolve({ token: TOKEN }),
-    });
-    await vi.waitFor(() => expect(request.bodyUsed).toBe(true));
-    const before = mocks.withSystem.mock.calls.length;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(mocks.withSystem).toHaveBeenCalledTimes(before);
-    expect(mocks.withTenant).not.toHaveBeenCalled();
-
-    storeOthers();
-    expect((await responsePromise).status).toBe(201);
+    expect(systemTransactionFinished).toBe(true);
   });
 
   it("supports capture sessions without an appointment while retaining patient binding", async () => {
@@ -764,13 +629,9 @@ describe("POST /api/capture/[token]", () => {
       ROUTE_SOURCE.indexOf("export async function POST("),
     );
     expect(postSource).toContain("return withSystem(db, async (systemTx) => {");
-    const firstCheck = postSource.indexOf("openCaptureSession(");
-    const bodyRead = postSource.indexOf("readRequestBytesWithLimit(");
-    expect(firstCheck).toBeGreaterThan(-1);
-    expect(firstCheck).toBeLessThan(bodyRead);
-    expect(postSource.lastIndexOf("openCaptureSession(")).toBeGreaterThan(
-      bodyRead,
-    );
+    expect(
+      postSource.indexOf("lockPracticeForExternalSideEffects("),
+    ).toBeLessThan(postSource.indexOf("readRequestBytesWithLimit("));
     expect(postSource.lastIndexOf("});")).toBeGreaterThan(
       postSource.indexOf("queueManagedUploadReplication("),
     );

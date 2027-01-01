@@ -1798,21 +1798,18 @@ describe("billing invoice integrity", () => {
     expect(updateSet).toHaveBeenCalledWith({ status: "sent" });
   });
 
-  // Voiding looks the invoice up, then reads it again once its row is locked.
-  const voidableInvoice = {
-    id: INVOICE_ID,
-    total: "30.00",
-    paidAmount: "0.00",
-    status: "sent",
-    isEstimate: false,
-  };
-  const visitInvoice = { ...voidableInvoice, appointmentId: APPOINTMENT_ID };
-
   it("restores product stock when using the dedicated void endpoint", async () => {
     const { db, updateSet } = createDb({
       selectResults: [
-        [voidableInvoice],
-        [voidableInvoice],
+        [
+          {
+            id: INVOICE_ID,
+            total: "30.00",
+            paidAmount: "0.00",
+            status: "sent",
+            isEstimate: false,
+          },
+        ],
         [],
         [],
         [],
@@ -1841,9 +1838,17 @@ describe("billing invoice integrity", () => {
     const workItemId = "00000000-0000-0000-0000-00000000000b";
     const { db, insertValues, updateSet } = createDb({
       selectResults: [
-        [visitInvoice],
+        [
+          {
+            id: INVOICE_ID,
+            total: "30.00",
+            paidAmount: "0.00",
+            status: "sent",
+            isEstimate: false,
+            appointmentId: APPOINTMENT_ID,
+          },
+        ],
         [{ id: APPOINTMENT_ID }],
-        [visitInvoice],
         [],
         [],
         [{ id: workItemId }],
@@ -1885,9 +1890,17 @@ describe("billing invoice integrity", () => {
   it("does not void an invoice referenced by a completed visit closeout", async () => {
     const { db, updateSet, lockCalls } = createDb({
       selectResults: [
-        [visitInvoice],
+        [
+          {
+            id: INVOICE_ID,
+            total: "30.00",
+            paidAmount: "0.00",
+            status: "sent",
+            isEstimate: false,
+            appointmentId: APPOINTMENT_ID,
+          },
+        ],
         [{ id: APPOINTMENT_ID }],
-        [visitInvoice],
         [{ id: "closeout" }],
       ],
     });
@@ -1902,9 +1915,7 @@ describe("billing invoice integrity", () => {
       message:
         "This invoice is part of a completed visit. Reconcile it through an attributed closeout amendment.",
     });
-    // The visit first, then the invoice.
     expect(lockCalls).toEqual([
-      { mode: "update", inTransaction: true, writesBeforeLock: 0 },
       { mode: "update", inTransaction: true, writesBeforeLock: 0 },
     ]);
     expect(updateSet).not.toHaveBeenCalled();
@@ -1938,8 +1949,15 @@ describe("billing invoice integrity", () => {
   it("does not restore product stock when voiding loses the status race", async () => {
     const { db, updateSet } = createDb({
       selectResults: [
-        [voidableInvoice],
-        [voidableInvoice],
+        [
+          {
+            id: INVOICE_ID,
+            total: "30.00",
+            paidAmount: "0.00",
+            status: "sent",
+            isEstimate: false,
+          },
+        ],
         [],
       ],
       updateReturns: [[]],

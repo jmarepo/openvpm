@@ -11,8 +11,7 @@ export interface CloudBillingOption {
   savingsUsd: number;
 }
 
-export const CLOUD_MONTHLY_PRICE_USD = 99;
-export const CLOUD_FIRST_MONTH_USD = 0.99;
+export const CLOUD_MONTHLY_PRICE_USD = 79;
 export const CLOUD_ANNUAL_PRICE_USD = 790;
 export const CLOUD_ANNUAL_SAVINGS_USD =
   CLOUD_MONTHLY_PRICE_USD * 12 - CLOUD_ANNUAL_PRICE_USD;
@@ -31,14 +30,14 @@ export const CLOUD_BILLING_OPTIONS: readonly CloudBillingOption[] = [
     name: "Annual",
     priceUsd: CLOUD_ANNUAL_PRICE_USD,
     shortIntervalLabel: "/yr",
-    supportingText: "Billed once each year.",
+    supportingText: "Two months free, billed once each year.",
     savingsUsd: CLOUD_ANNUAL_SAVINGS_USD,
   },
 ] as const;
 
 export function billingCadenceFromQuery(
   value: string | null | undefined,
-  fallback: BillingCadence = "month",
+  fallback: BillingCadence = "year",
 ): BillingCadence {
   return value === "month" || value === "year" ? value : fallback;
 }

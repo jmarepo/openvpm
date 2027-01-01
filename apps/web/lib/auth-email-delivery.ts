@@ -252,6 +252,7 @@ export async function sendTrackedVerificationEmail(input: {
   userId: string;
   source: AuthEmailSource;
   to: string;
+  name: string;
   verifyUrl: string;
   db: Database;
 }): Promise<TrackedVerificationEmailResult> {
@@ -289,6 +290,7 @@ export async function sendTrackedVerificationEmail(input: {
 
   const providerResult = await sendVerificationEmailWithProviderEvidence({
     to: input.to,
+    name: input.name,
     verifyUrl: input.verifyUrl,
     attemptId,
     idempotencyKey,

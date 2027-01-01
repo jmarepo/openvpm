@@ -1,6 +1,7 @@
 export * from "./practices";
 export * from "./users";
 export * from "./clients";
+export * from "./barns";
 export * from "./portal-sessions";
 export * from "./patients";
 export * from "./patient-merge-events";
@@ -53,6 +54,5 @@ export * from "./lab-report-intake";
 export * from "./offline-field-batches";
 export * from "./scribe-transcripts";
 export * from "./telemetry";
-export * from "./community-checkins";
 export * from "./forms";
 export * from "./preview-allotments";

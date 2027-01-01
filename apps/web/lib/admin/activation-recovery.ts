@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import type { Database } from "@openpims/db/client";
-import { activationAppointments } from "@/lib/activation-evidence";
 import { withSystem } from "@/lib/tenant-db";
 import {
   isStopReason,
@@ -246,7 +245,6 @@ export function deriveRecoveryNextAction(input: {
   setupHelpRequested: boolean;
   hasVerifiedAdmin: boolean;
   hasAnyAdmin: boolean;
-  activated: boolean;
   stopReason?: string | null;
 }): RecoveryNextAction {
   if (input.setupHelpRequested) {
@@ -276,11 +274,7 @@ export function deriveRecoveryNextAction(input: {
     return { priority: 85, label: "Restore trial or billing access" };
   }
   if (input.stage === "first_positive_payment") {
-    // Monthly plans take a small first payment at signup, so paying does not
-    // show that a clinic is up and running.
-    return input.activated
-      ? { priority: 20, label: "Support retention and expansion" }
-      : { priority: 78, label: "Help a paying clinic reach its first real visit" };
+    return { priority: 20, label: "Support retention and expansion" };
   }
   if (
     input.billingStatus === "active" &&
@@ -341,7 +335,9 @@ export async function computeActivationRecovery(
           p.created_at,
           p.settings,
           coalesce(p.settings -> 'demoData' -> 'clientIds', '[]'::jsonb)
-            as demo_client_ids
+            as demo_client_ids,
+          coalesce(p.settings -> 'demoData' -> 'appointmentIds', '[]'::jsonb)
+            as demo_appointment_ids
         from practices p
         where p.deleted_at is null
           and p.settings ->> 'analyticsExcluded' is distinct from 'true'
@@ -384,11 +380,7 @@ export async function computeActivationRecovery(
         left join appointments a
           on a.practice_id = pb.id
           and a.deleted_at is null
-          and exists (
-            select 1 from (
-              ${activationAppointments(sql`pb.id`, sql`pb.settings`)}
-            ) visit where visit.id = a.id
-          )
+          and not (pb.demo_appointment_ids @> to_jsonb(a.id::text))
         group by pb.id
       ), milestone_stats as (
         select
@@ -482,7 +474,6 @@ export async function computeActivationRecovery(
       setupHelpRequested: setup.helpRequestedAt != null,
       hasVerifiedAdmin: Boolean(row.verifiedAdminEmail && verifiedAdminEmailAt),
       hasAnyAdmin: Number(row.activeAdminCount) > 0,
-      activated: row.activated,
       stopReason: profile.stopReason,
     });
     const lead = scoreLead({

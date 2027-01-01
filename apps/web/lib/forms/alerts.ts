@@ -2,8 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { formSubmissions, practices } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
 import { appBaseUrl } from "@/lib/app-url";
-import { runWithoutWaiting } from "@/lib/after-response";
-import { mailableName } from "@/lib/email-html";
+import { runAfterResponse } from "@/lib/after-response";
 import { sendFormAlertEmail } from "@/lib/email";
 import { rateLimit } from "@/lib/rate-limit";
 import { withSystem } from "@/lib/tenant-db";
@@ -90,11 +89,9 @@ export function formAlertContent(input: {
   /** This is the last alert before the hourly limit pauses them. */
   lastBeforePause?: boolean;
 }): FormAlertContent {
-  const { id, submittedAt } = input.submission;
-  // The clinic's address may not be confirmed yet, so this can reach a stranger.
-  const formName = mailableName(input.submission.formName, "");
+  const { id, formName, submittedAt } = input.submission;
   const paragraphs = [
-    `An owner sent ${formName ? `“${formName}”` : "a form"} online on ${formatWhen(submittedAt, input.timeZone)}.`,
+    `An owner sent “${formName}” online on ${formatWhen(submittedAt, input.timeZone)}.`,
     "It's waiting in Forms → Inbox until someone files it to a client.",
   ];
   if (input.lastBeforePause)
@@ -102,7 +99,7 @@ export function formAlertContent(input: {
       "Several forms have come in this hour, so we'll hold these emails until it quiets down. Every form still arrives in the inbox.",
     );
   return {
-    subject: formName ? `New form: ${formName}` : "New form",
+    subject: `New form: ${formName}`,
     paragraphs,
     buttonLabel: "Open the form",
     url: `${input.baseUrl}/forms/submissions/${id}`,
@@ -177,12 +174,12 @@ export async function sendFormAlert(
 }
 
 /**
- * Called once the owner's send has committed. The owner doesn't wait for the
- * email, and it goes out even if they close the page right away. A failure is
- * logged without details; it never reaches the owner or undoes their send.
+ * Called once the owner's send has committed. The email goes out after the
+ * owner's page has its answer, and a failure is logged without details; it
+ * never reaches the owner or undoes their send.
  */
 export function queueFormAlert(db: Database, input: { practiceId: string; submissionId: string }): void {
-  runWithoutWaiting("forms-alert", async () => {
+  runAfterResponse("forms-alert", async () => {
     const outcome = await sendFormAlert(db, input);
     if (outcome === "failed") console.error("[forms-alert] email not sent");
   });

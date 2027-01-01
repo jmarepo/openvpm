@@ -1,3 +1,95 @@
+## Customizations in this fork
+
+This fork adds features for a solo equine practice doing chiropractic and acupuncture farm calls, on top of the original [OpenVPM](https://github.com/evangauer/openvpm).
+
+### Barns
+
+Group patients by where they are kept, so you can open a barn and see every horse there.
+
+- A **Barns** menu item with search and a patient count per barn.
+- Barn records hold name, address, contact name and phone, and access notes (gate code, parking).
+- The barn page lists each horse with its owner and phone number, and lets you add or remove horses.
+- A barn can be chosen when creating or editing a patient, and the patient chart links to it.
+- Each patient has one current barn. Move history is not tracked.
+- Deceased patients are left out of barn lists and counts.
+- Barns are included in practice backup and restore. Older backups still restore.
+- Barns are separate from **Locations**, which are the practice's own branches.
+
+#### Barn permissions
+
+| Action | Who |
+|---|---|
+| View barns | All roles |
+| Add and edit barns, assign horses | Admin, Veterinarian, Technician, Front Desk |
+| Delete barns | Admin |
+
+Deleting a barn keeps its patients and clears their barn.
+
+### Streamlined field visit
+
+An optional, shorter Field Visit screen, designed for phones. Turn it on at **Settings → Practice Info → Ambulatory workspace → Use streamlined field visit**.
+
+The screen has:
+
+- Patient, owner, barn, allergy warning and a link to the patient chart
+- Photos taken or chosen on the device and attached to the visit (for example, a paper treatment form)
+- Optional SOAP notes
+- Charge entry
+- A finish button
+
+It leaves out vitals, problems, vaccines, prescriptions, home-care instructions, follow-up and owner handoff checks.
+
+Things that behave differently:
+
+- When an Admin finishes a visit that has charges, the invoice is marked sent and opens for payment. Charges are then locked; to correct them, void the invoice and make a new one.
+- A saved SOAP draft is signed automatically when the visit is finished.
+- The appointment overlap check is skipped, so several horses can be seen back to back.
+- Anything performed but not yet billed or resolved still blocks finishing.
+- With the option off, the original Field Visit screen is used.
+
+### Veterinarian charge entry
+
+Veterinarians can add and change charges on a visit's unpaid draft invoice, on both visit screens.
+
+| Action | Admin | Front Desk | Veterinarian |
+|---|---|---|---|
+| Enter visit charges | Yes | Yes | Yes |
+| Mark invoice sent and take payment | Yes | Yes | No |
+| Create estimates or non-visit invoices | Yes | Yes | No |
+
+A solo vet who takes payment at the barn should use an **Admin** account.
+
+### Payment methods
+
+The payment method list used when recording a payment in Billing now offers:
+
+- Cash
+- Card (replaces separate Credit Card and Debit Card options)
+- Check
+- Venmo
+- Zelle Pay
+- Cash App
+- PayPal
+
+Online and Other are no longer offered in the list. Existing payments keep
+their original method and still display in payment history. The server still
+accepts the earlier values, and Stripe online payments are still recorded as
+Online.
+
+The offline field-visit screen has its own Cash and Check options, which are
+unchanged.
+
+### Setup and upgrading
+
+The streamlined visit needs the ambulatory workspace to be enabled on the server:
+
+```
+AMBULATORY_WORKSPACE_ENABLED=true
+```
+
+Then turn on the ambulatory workspace and the streamlined field visit in Settings.
+
+
 <p align="center">
   <img src="apps/web/public/favicon.svg" alt="OpenVPM paw mark" width="88" height="88" />
 </p>
@@ -11,7 +103,6 @@
 <p align="center">
   <a href="https://demo.openvpm.com/login">Live Demo</a> &middot;
   <a href="https://openvpm.com">Website</a> &middot;
-  <a href="https://app.openvpm.com/community">Put yourself on the map</a> &middot;
   <a href="https://docs.openvpm.com">Guides</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
@@ -47,7 +138,7 @@ OpenVPM brings appointments, patient records, clinical notes, and billing into o
 </p>
 
 <p align="center">
-  <sub>Real product footage with fictional demo data. The API segment illustrates documented interfaces. <a href="docs/media/product-tour.en.srt">English captions</a> · <a href="docs/clinic-readiness.md">Clinic readiness guide</a>.</sub>
+  <sub>Real product footage with fictional demo data. The API segment illustrates documented interfaces. <a href="docs/media/product-tour.en.srt">English captions</a> · <a href="docs/clinic-pilot-readiness.md">Clinic pilot readiness guide</a>.</sub>
 </p>
 
 <p align="center">
@@ -83,7 +174,7 @@ OpenVPM is a modern, cloud-native veterinary practice information management sys
 
 ## Help & Guides
 
-[OpenVPM Help](https://docs.openvpm.com) has step-by-step guides with real screens for the front desk, clinical team, and practice managers, a tour of every screen, and a training path for each role. The site lives in [apps/docs](apps/docs), and its screenshots are captured from the seeded demo clinic ([how](apps/docs/capture/README.md)). Self-hosting setup guides stay in [docs/help](docs/help/README.md). Before using OpenVPM for live clinic work, read the [Clinic Readiness Guide](docs/clinic-readiness.md) for what works today, what needs setup, and what is not supported yet. Switching from another PIMS? Start with [Migrating to OpenVPM](docs/migrating-to-openvpm.md).
+[OpenVPM Help](https://docs.openvpm.com) has step-by-step guides with real screens for the front desk, clinical team, and practice managers, a tour of every screen, and a training path for each role. The site lives in [apps/docs](apps/docs), and its screenshots are captured from the seeded demo clinic ([how](apps/docs/capture/README.md)). Self-hosting setup guides stay in [docs/help](docs/help/README.md). Before evaluating OpenVPM for live clinic use, read the [Clinic Pilot Readiness Guide](docs/clinic-pilot-readiness.md) for the current supported, configuration-dependent, and not-yet-supported boundaries. Switching from another PIMS? Start with [Migrating to OpenVPM](docs/migrating-to-openvpm.md).
 
 ## Features
 
@@ -139,7 +230,7 @@ Structured data models queryable by AI agents. Signed webhook events for agent s
 | **UI**           | shadcn/ui + Radix UI + Tailwind CSS                                |
 | **API**          | tRPC dashboard API + versioned `/api/v1` REST                      |
 | **Database**     | PostgreSQL 16 + Drizzle ORM                                        |
-| **Auth**         | NextAuth.js, role-based access, revocable sessions                 |
+| **Auth**         | NextAuth.js, role-based access, optional TOTP MFA, recovery codes  |
 | **Events**       | Signed webhook delivery for integrations                           |
 | **Email/SMS**    | Resend + Telnyx SMS (Twilio fallback)                              |
 | **Payments**     | Stripe                                                             |
@@ -185,7 +276,7 @@ Dashboard tRPC routers cover the product's clinic workflows, including patients,
 
 - **Multi-tenancy:** Tenant-scoped application queries plus database row-level security for clinic-owned data
 - **RBAC:** Admin, Veterinarian, Technician, Front Desk, and read-only Viewer roles enforced at the API layer
-- **Auth:** NextAuth.js with bcrypt password hashing and sign-in rate limits. Every request re-checks the account, so a password reset or a removed staff member ends their open sessions. Two-step sign-in is not built yet; it is on the [roadmap](ROADMAP.md).
+- **Auth:** NextAuth.js with bcrypt password hashing, database sessions, optional TOTP MFA, recovery codes, and privileged-action confirmation
 - **Headers:** CSP, HSTS, Permissions-Policy, X-Content-Type-Options, X-Frame-Options, X-XSS-Protection, Referrer-Policy
 - **Audit:** Audit records for security-sensitive and high-risk clinical and financial workflows; coverage is expanded as workflows mature
 
@@ -260,7 +351,7 @@ The Compose service name `minio`, volume name `minio_data`, S3 endpoint, and `MI
 
 Before using a self-hosted installation with real clinic data, complete the
 [open-source release checklist](docs/open-source-release-checklist.md) and the
-[clinic readiness guide](docs/clinic-readiness.md). A successful
+[clinic pilot readiness guide](docs/clinic-pilot-readiness.md). A successful
 local build is not, by itself, a production-readiness assessment.
 
 ### Deploy with Docker
@@ -310,7 +401,7 @@ Sign-in is limited per account: 5 free failures, then a lock that doubles from 1
 
 So that someone else's failed guesses can't keep staff out, each successful sign-in also sets a signed, HttpOnly "known device" cookie for 90 days. While an account is locked, a browser that has signed in to it before isn't held by that lock; it gets its own backoff (the same 5 failures, then 1 minute doubling to 1 hour). The correct password from a browser that has never signed in to the account still waits for the lock. Completing a password reset or accepting an invite proves control of the mailbox, so it lifts the account's lock and marks that browser as known too. One browser remembers up to 10 accounts; on a shared front-desk computer used by more staff than that, the accounts that signed in least recently drop off and wait for a lock like a new browser until they sign in again. The cookie is signed with a key derived from `NEXTAUTH_SECRET`, so changing that secret forgets every device. Password reset requests from a known device also skip the per-address daily cap.
 
-Per-IP limits apply only when OpenVPM can verify the client's address: 50 failed sign-ins per 15 minutes, plus 600 sign-in requests per 15 minutes, and never to a known device. How many files one visitor can attach to an online form in a day depends on it too. An address OpenVPM can't verify could be forged by anyone, so limiting it would only let an attacker lock out the address they claim, such as your clinic's. Without a verified address, per-IP sign-in limits are off and per-account limits do the work. On Vercel the platform's client address is used automatically; nothing to configure. OpenVPM Cloud assumes nothing sits in front of Vercel.
+Per-IP limits apply only when OpenVPM can verify the client's address: 50 failed sign-ins per 15 minutes, plus 600 sign-in requests per 15 minutes, and never to a known device. An address OpenVPM can't verify could be forged by anyone, so limiting it would only let an attacker lock out the address they claim, such as your clinic's. Without a verified address, per-IP sign-in limits are off and per-account limits do the work. On Vercel the platform's client address is used automatically; nothing to configure. OpenVPM Cloud assumes nothing sits in front of Vercel.
 
 If you self-host behind a reverse proxy and want per-IP limits, set `OPENVPM_TRUSTED_PROXY_HOPS` to the number of proxies in front of the app (`1` for a single nginx, Caddy, or Traefik). A CDN or load balancer in front of your proxy (Cloudflare, an AWS ALB) is a hop too: Cloudflare in front of nginx is `2`. Three things must also be true, or a client can choose its own IP:
 
@@ -337,7 +428,7 @@ When OpenVPM sees signs of a proxy without `OPENVPM_TRUSTED_PROXY_HOPS`, adminis
 
 Per-IP limits never apply to loopback, private, carrier-grade NAT, or link-local addresses (for example `127.0.0.1`, `10.x`, `172.16-31.x`, `192.168.x`, `fd00::/8`). Requests appear to come from one of those when a proxy or container gateway isn't forwarding the client's address, and limiting it would let one client lock out everyone. Clinics whose staff sign in over a LAN are covered by per-account limits.
 
-Administrators can lift a staff member's lock, including any per-device backoff, from **Settings → Staff**; the action is recorded in the audit log. Expired limit records are pruned by the server itself at most once an hour. If you publish online forms or use Scribe, still schedule `/api/cron/rate-limit-cleanup` daily: it also deletes files attached to forms nobody sent and transcripts of unfinished visits.
+Administrators can lift a staff member's lock, including any per-device backoff, from **Settings → Staff**; the action is recorded in the audit log. Expired limit records are pruned by the server itself at most once an hour, so self-hosts don't need to schedule `/api/cron/rate-limit-cleanup`.
 
 ## API
 
@@ -397,14 +488,14 @@ OpenVPM ships with a built-in AI agent that operates on practice data through a 
 
 Self-hosting stays fully unlocked and free. Leave `HOSTED_BILLING_ENABLED` unset and OpenVPM runs without Stripe gates, hosted metering, or paid-plan limits.
 
-OpenVPM Cloud is the hosted service for clinics that do not want to run infrastructure. Billing starts at secure Stripe checkout and renews automatically until canceled in Plan & Billing.
+OpenVPM Cloud is the hosted service for clinics that do not want to run infrastructure. It includes a 14-day free trial that starts after secure Stripe checkout collects payment details. There is no subscription charge today; billing starts automatically after the trial unless the clinic cancels in Plan & Billing. One simple plan:
 
-- $99/month per active, non-deleted location, with unlimited staff (all roles included). A clinic's first monthly subscription starts with a $0.99 first month, also when an earlier free trial has ended
-- $790/year per active location, with unlimited staff
+- $79/month per active, non-deleted location, with unlimited staff (all roles included)
+- $790/year per active location (two months free), with unlimited staff
 - Included monthly AI allowance and, for activated texting pilots, an SMS allowance; configured overages use Stripe meters
 - Enterprise deployments are custom/contact-sales
 
-Hosted Stripe setup uses monthly and annual recurring per-location prices in `STRIPE_PRICE_CLOUD_LOCATION` and `STRIPE_PRICE_CLOUD_LOCATION_ANNUAL`. Set `STRIPE_COUPON_FIRST_MONTH` to a one-time 99% coupon. Checkout contains one customer-facing OpenVPM Cloud line item. `STRIPE_PRICE_CLOUD_USER` and `STRIPE_PRICE_CLOUD` are legacy-only for existing subscriptions and are not used for new checkout.
+Hosted Stripe setup uses monthly and annual recurring per-location prices in `STRIPE_PRICE_CLOUD_LOCATION` and `STRIPE_PRICE_CLOUD_LOCATION_ANNUAL`. Checkout contains one customer-facing OpenVPM Cloud line item. `STRIPE_PRICE_CLOUD_USER` and `STRIPE_PRICE_CLOUD` are legacy-only for existing subscriptions and are not used for new checkout.
 
 To run OpenVPM as a hosted service for many clinics, see [docs/production-deployment.md](docs/production-deployment.md).
 
@@ -425,8 +516,6 @@ We believe the best software for veterinary medicine should be built _with_ the 
 
 ## Contributing
 
-Exploring OpenVPM, building a fork, or using it in a clinic? [Put yourself on the map](https://app.openvpm.com/community). Share your country and how you use OpenVPM in a one-time check-in. You choose whether your country can appear on the [community globe](https://openvpm.com/#community). [How it works and how to remove a response](docs/community-map.md).
-
 We welcome contributions from developers, veterinary professionals, and anyone who believes in open-source healthcare software.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding standards, and how to submit pull requests.
@@ -445,7 +534,6 @@ translated UI or supported card payments.
 Thanks to [everyone who contributes](https://github.com/evangauer/openvpm/graphs/contributors) to OpenVPM, including:
 
 - [@katsushi2441](https://github.com/katsushi2441) — Japan clinic region, locale formatting, and regional defaults ([#343](https://github.com/evangauer/openvpm/pull/343)).
-- [@likrant](https://github.com/likrant) — [Ukrainian terminology for client and patient registration](https://github.com/evangauer/openvpm/issues/544) and [draft translations in four languages](https://github.com/likrant/openvpm/pull/1).
 
 ### Areas Where We Need Help
 

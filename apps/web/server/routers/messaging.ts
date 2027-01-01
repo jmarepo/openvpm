@@ -1148,7 +1148,6 @@ export const messagingRouter = createRouter({
    * Sending stays disabled until carrier approval.
    */
   provisionNumber: adminOnly
-    .meta({ keepWritesOnFailure: true })
     .input(
       z.union([
         z.object({

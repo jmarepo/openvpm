@@ -5,7 +5,6 @@ import { TRPCError } from "@trpc/server";
 import { createRouter, publicProcedure, protectedProcedure } from "../trpc";
 import { users, practices, locations } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
-import { nameFromEmail } from "@/lib/account-name";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   clearLoginAccountLock,
@@ -70,6 +69,18 @@ import {
   FIRST_GOALS,
   onboardingIntentForGoal,
 } from "@/lib/onboarding/clinic-profile";
+
+/** Display name from explicit input, else derived from the email local-part. */
+function deriveName(name: string | undefined, email: string): string {
+  const trimmed = name?.trim();
+  if (trimmed) return trimmed;
+  const local = email.split("@")[0] ?? "";
+  const words = local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1));
+  return words.join(" ") || "Practice Owner";
+}
 
 function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -166,7 +177,6 @@ const acquisitionValueSchema = z
 const signupAcquisitionSchema = z
   .object({
     source: acquisitionValueSchema.optional(),
-    utmSource: acquisitionValueSchema.optional(),
     medium: acquisitionValueSchema.optional(),
     campaign: acquisitionValueSchema.optional(),
     funnelId: z.string().guid().optional(),
@@ -309,7 +319,7 @@ export const authRouter = createRouter({
             code: "SERVICE_UNAVAILABLE",
             message:
               billingCadence === "year"
-                ? "Annual billing isn't available right now. Choose monthly to subscribe."
+                ? "Annual billing isn't available right now. Choose monthly to start your trial."
                 : "Hosted billing is not configured. Please contact support to finish signup.",
           });
         }
@@ -438,7 +448,7 @@ export const authRouter = createRouter({
             .values({
               email,
               passwordHash,
-              name: input.name?.trim() || nameFromEmail(email),
+              name: deriveName(input.name, email),
               role: "admin",
               practiceId: createdPractice.id,
               locationId: createdLocation.id,
@@ -510,13 +520,13 @@ export const authRouter = createRouter({
                 lineItems: hostedCheckoutLineItems,
                 practiceId: createdPractice.id,
                 customerEmail: email,
-                firstMonthOffer: billingCadence === "month",
+                trialPeriodDays: TRIAL_DAYS,
                 ...(billingAccount === "openvpm" ? { billingAccount } : {}),
                 billingCadence,
                 source: "signup",
                 // The signup form signs the owner in before Checkout, so
                 // both returns land inside the app: the billing page waits
-                // for Stripe to confirm payment, then opens the workspace.
+                // for Stripe to confirm the trial, then opens the workspace.
                 // Signed-out browsers pass through login to the same page.
                 successUrl: `${base}/settings?tab=billing&checkout=success&from=signup`,
                 cancelUrl: `${base}/settings?tab=billing&checkout=cancelled&from=signup`,
@@ -568,7 +578,7 @@ export const authRouter = createRouter({
       let verificationRequired = false;
       let verificationUrl: string | undefined;
       let verificationDispatch:
-        | { to: string; verifyUrl: string }
+        | { to: string; name: string; verifyUrl: string }
         | undefined;
       if (hostedBilling) {
         verificationRequired = true;
@@ -582,6 +592,7 @@ export const authRouter = createRouter({
           verificationUrl = `${appBaseUrl()}/verify-email?token=${token}`;
           verificationDispatch = {
             to: user.email,
+            name: user.name,
             verifyUrl: verificationUrl,
           };
         } catch {
@@ -701,6 +712,7 @@ export const authRouter = createRouter({
       .select({
         id: users.id,
         email: users.email,
+        name: users.name,
         emailVerifiedAt: users.emailVerifiedAt,
       })
       .from(users)
@@ -765,6 +777,7 @@ export const authRouter = createRouter({
           userId: user.id,
           source: "authenticated_resend",
           to: user.email,
+          name: user.name,
           verifyUrl: `${appBaseUrl()}/verify-email?token=${token}`,
           db: rootDb,
         });
@@ -833,7 +846,7 @@ export const authRouter = createRouter({
       }
 
       const [user] = await ctx.db
-        .select({ id: users.id, email: users.email })
+        .select({ id: users.id, email: users.email, name: users.name })
         .from(users)
         .where(and(eq(users.email, email), isNull(users.deletedAt)))
         .limit(1);
@@ -848,6 +861,7 @@ export const authRouter = createRouter({
           });
           await sendPasswordResetEmail({
             to: user.email,
+            name: user.name,
             resetUrl: `${appBaseUrl()}/reset-password?token=${token}`,
           });
         } catch (err) {

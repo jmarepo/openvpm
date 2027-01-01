@@ -1,7 +1,6 @@
 import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import { clients, portalSessions, practices } from "@openpims/db";
 import type { Database } from "@openpims/db/client";
-import { lockPracticeForExternalSideEffects } from "@/lib/recovery-hold";
 import {
   hashPortalSessionToken,
   PORTAL_SESSION_ABSOLUTE_TTL_MS,
@@ -118,22 +117,14 @@ export async function resolvePortalSession(
   if (!row) return null;
 
   const touchBefore = new Date(now.getTime() - PORTAL_SESSION_TOUCH_INTERVAL_MS);
-  // Session resolution also runs on reads and before the portal mutation
-  // guard. Only refresh an idle session while its clinic permits writes.
-  if (
-    row.lastSeenAt < touchBefore &&
-    (await lockPracticeForExternalSideEffects(db, row.practiceId))
-  ) {
+  if (row.lastSeenAt < touchBefore) {
     await db
       .update(portalSessions)
       .set({ lastSeenAt: now })
       .where(
         and(
           eq(portalSessions.id, row.sessionId),
-          eq(portalSessions.practiceId, row.practiceId),
-          eq(portalSessions.clientId, row.clientId),
           isNull(portalSessions.revokedAt),
-          isNull(portalSessions.deletedAt),
           gt(portalSessions.expiresAt, now),
           lt(portalSessions.lastSeenAt, touchBefore),
         ),

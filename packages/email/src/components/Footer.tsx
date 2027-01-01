@@ -11,13 +11,10 @@ import type { Brand } from "../brand";
 export function Footer({
   brand,
   unsubscribeUrl,
-  unsubscribeLabel,
   recipientReason,
 }: {
   brand: Brand;
   unsubscribeUrl?: string;
-  /** Names the way out of a mailing list, and makes it easier to spot. */
-  unsubscribeLabel?: string;
   recipientReason?: string;
 }) {
   return (
@@ -62,12 +59,9 @@ export function Footer({
             {"  "}
             <Link
               href={unsubscribeUrl}
-              style={{
-                color: unsubscribeLabel ? theme.muted : theme.faint,
-                textDecoration: "underline",
-              }}
+              style={{ color: theme.faint, textDecoration: "underline" }}
             >
-              {unsubscribeLabel ?? "Manage email preferences"}
+              Manage email preferences
             </Link>
             .
           </>

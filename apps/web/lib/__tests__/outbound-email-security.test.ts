@@ -71,7 +71,7 @@ describe("outbound email abuse boundary", () => {
       assertOutboundEmailAllowed({ ...BASE, practiceInPreview: true }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
-      message: expect.stringContaining("Subscribe"),
+      message: expect.stringContaining("Start your free trial"),
     });
 
     expect(mocks.rateLimit).not.toHaveBeenCalled();

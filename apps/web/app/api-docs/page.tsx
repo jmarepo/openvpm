@@ -574,7 +574,7 @@ const sections: Section[] = [
         input: `{
   invoiceId: string,
   amount: number,
-  method: "cash" | "credit_card" | "debit_card" | "check" | "online" | "other",
+  method: "cash" | "card" | "check" | "venmo" | "zelle" | "cash_app" | "paypal" | "credit_card" | "debit_card" | "online" | "other",
   notes?: string
 }`,
         response: `Payment`,
@@ -964,7 +964,7 @@ const sections: Section[] = [
         name: "webhooks.create",
         method: "POST",
         description:
-          "Use a direct public URL. HTTPS is recommended. OpenVPM checks the address when you create or enable the subscription and again at delivery. Redirects are rejected. Save the signing secret when it is shown.",
+          "Create a webhook subscription. The secret is returned once and cannot be retrieved again.",
         input: `{
   url: string,
   events: WebhookEvent[]

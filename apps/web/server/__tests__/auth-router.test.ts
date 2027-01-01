@@ -688,7 +688,7 @@ describe("auth router input validation", () => {
         lineItems: [{ priceId: "price_location", quantity: 1 }],
         practiceId: "practice-1",
         customerEmail: "owner@example.com",
-        firstMonthOffer: true,
+        trialPeriodDays: 14,
         successUrl: "http://localhost:3000/settings?tab=billing&checkout=success&from=signup",
         cancelUrl: "http://localhost:3000/settings?tab=billing&checkout=cancelled&from=signup",
       }),
@@ -755,6 +755,7 @@ describe("auth router input validation", () => {
       userId: "user-1",
       source: "registration",
       to: "owner@example.com",
+      name: "Dr Owner",
       verifyUrl: "http://localhost:3000/verify-email?token=token-123",
       db,
     });
@@ -932,7 +933,7 @@ describe("auth router input validation", () => {
     });
   });
 
-  it("starts the annual plan when the clinic picks it", async () => {
+  it("starts the trial on the annual plan when the clinic picks it", async () => {
     vi.stubEnv("STRIPE_PRICE_CLOUD_LOCATION", "price_location");
     vi.stubEnv("STRIPE_PRICE_CLOUD_LOCATION_ANNUAL", "price_location_annual");
     mocks.billingEnforced.mockReturnValue(true);
@@ -1321,6 +1322,7 @@ describe("authenticated verification resend", () => {
       userId: "user-1",
       source: "authenticated_resend",
       to: "admin@example.com",
+      name: "Admin",
       verifyUrl: "http://localhost:3000/verify-email?token=token-123",
       db,
     });
@@ -1666,7 +1668,7 @@ describe("auth router token validation", () => {
 
 
 describe("dedicated OpenVPM signup billing", () => {
-  it("pins new subscriptions to OpenVPM without granting access before checkout", async () => {
+  it("pins new trials to OpenVPM without granting access before checkout", async () => {
     vi.stubEnv("STRIPE_OPENVPM_ACCOUNT_ID", "acct_openvpm");
     vi.stubEnv("STRIPE_OPENVPM_PRICE_CLOUD_LOCATION", "price_openvpm");
     vi.stubEnv("STRIPE_PRICE_CLOUD_LOCATION", "price_legacy");
@@ -1677,7 +1679,7 @@ describe("dedicated OpenVPM signup billing", () => {
     expect(inserted).toMatchObject({ stripeBillingAccount: "openvpm" });
     expect(inserted).not.toHaveProperty("trialEndsAt");
     expect(inserted).not.toHaveProperty("billingStatus");
-    expect(mocks.createSubscriptionCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ billingAccount: "openvpm", lineItems: [{ priceId: "price_openvpm", quantity: 1 }], firstMonthOffer: true }));
+    expect(mocks.createSubscriptionCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ billingAccount: "openvpm", lineItems: [{ priceId: "price_openvpm", quantity: 1 }], trialPeriodDays: 14 }));
     expect(mocks.sendWelcomeEmail).toHaveBeenCalledWith(expect.objectContaining({ billingRequired: true }));
   });
 });

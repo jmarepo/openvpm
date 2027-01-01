@@ -7,6 +7,7 @@ import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BarnSelect } from "@/components/barns/barn-select";
 import { EmptyState } from "@/components/common/empty-state";
 import { toast } from "sonner";
 import {
@@ -106,6 +107,7 @@ function EditPatientForm() {
     dob: "",
     color: "",
     microchipNumber: "",
+    barnId: "",
     status: "active" as string,
   });
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +132,7 @@ function EditPatientForm() {
         color: patient.color ?? "",
         microchipNumber: patient.microchipNumber ?? "",
         status: patient.status ?? "active",
+        barnId: patient.barnId ?? "",
       });
     }
   }, [patient]);
@@ -190,6 +193,11 @@ function EditPatientForm() {
       color: form.color.trim() || undefined,
       microchipNumber: form.microchipNumber.trim() || undefined,
       status: form.status as any,
+      // Only send a change, so a stale form cannot undo a move made elsewhere.
+      barnId:
+        form.barnId === (patient.barnId ?? "")
+          ? undefined
+          : form.barnId || null,
     });
   };
 
@@ -371,6 +379,11 @@ function EditPatientForm() {
             ))}
           </select>
         </div>
+
+        <BarnSelect
+          value={form.barnId}
+          onChange={(barnId) => updateField("barnId", barnId)}
+        />
 
         <div className="flex gap-3 pt-4">
           <Button

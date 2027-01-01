@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  activationProgress,
-  CLINIC_FUNNEL_DEFINITIONS,
-  formatFunnelRate as formatPct,
-  signupPaths,
-} from "@/lib/admin/funnel-summary";
 import { useState } from "react";
 import {
   ShieldAlert,
@@ -24,7 +18,6 @@ import { PageLoading } from "@/components/common/loading";
 import { SmsRecoveryConsole } from "@/components/admin/sms-recovery-console";
 import { ClinicPilotConsole } from "@/components/admin/clinic-pilot-console";
 import { PlatformActivityPanel } from "@/components/admin/platform-activity-panel";
-import { CommunityCheckinsPanel } from "@/components/admin/community-checkins-panel";
 import { SelfHostedInstancesPanel } from "@/components/admin/self-hosted-instances-panel";
 import { UsageBillingPanel } from "@/components/admin/usage-billing-panel";
 import { BUILD_SCENE_LABELS } from "@/lib/build/catalog";
@@ -68,6 +61,10 @@ function formatDate(d: Date | string | null, timeZone?: string | null) {
   } catch {
     return date.toLocaleDateString("en-US", { ...options, timeZone: "UTC" });
   }
+}
+
+function formatPct(rate: number) {
+  return `${Math.round(rate * 100)}%`;
 }
 
 function formatAgeMinutes(minutes: number | null) {
@@ -346,7 +343,6 @@ export default function AdminPage() {
 
       <PlatformActivityPanel />
       <SelfHostedInstancesPanel />
-      <CommunityCheckinsPanel />
       <UsageBillingPanel />
 
       <ClinicPilotConsole practices={data.practices} />
@@ -775,8 +771,8 @@ export default function AdminPage() {
             <span className="text-sm">Build your clinic</span>
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            All visitors active in the last 30 days, including returning visitors.
-            Times show the median before continuing.
+            Visitors who reached each scene in the last 30 days, with the median
+            time spent before continuing.
           </p>
           <div className="mt-4 space-y-1.5">
             {buildFunnel.scenes.map((step) => {
@@ -810,7 +806,7 @@ export default function AdminPage() {
             })}
           </div>
           <p className="mt-3 text-sm tabular-nums">
-            {buildFunnel.submitted} submitted the account form ·{" "}
+            {buildFunnel.submitted} submitted the card step ·{" "}
             {buildFunnel.addedCard} added a card
           </p>
         </div>
@@ -924,7 +920,7 @@ export default function AdminPage() {
           <span className="text-sm">Demo leads</span>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Historical demo contacts, most recent first. New demo visits are anonymous.
+          People who passed the hosted-demo email gate, most recent first.
           Follow-up stops when they create an account or when you pause them
           here to reply personally.
         </p>
@@ -1502,14 +1498,34 @@ export default function AdminPage() {
         </div>
         {journey ? (
           <>
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="mt-3 grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
               {[
                 ["Visit", journey.totals.visitors, null],
                 ["Demo", journey.totals.demos, journey.totals.demoRate],
                 [
+                  "Plan started",
+                  journey.totals.signupProfileViewed,
+                  journey.totals.profileViewRate,
+                ],
+                [
+                  "Plan built",
+                  journey.totals.signupProfileCompleted,
+                  journey.totals.profileCompletionRate,
+                ],
+                [
+                  "Account form",
+                  journey.totals.signupAccountViewed,
+                  journey.totals.accountViewRate,
+                ],
+                [
+                  "Signup submitted",
+                  journey.totals.signupSubmitted,
+                  journey.totals.signupSubmitRate,
+                ],
+                [
                   "Registered",
                   journey.totals.registrations,
-                  journey.totals.registrationRate,
+                  journey.totals.signupSuccessRate,
                 ],
                 [
                   "Activated",
@@ -1541,18 +1557,6 @@ export default function AdminPage() {
               ))}
             </div>
 
-            <div className="mt-4 space-y-2 text-sm text-muted-foreground">
-              {signupPaths(journey.totals).map(([label, detail]) => (
-                <p key={label}>
-                  <strong className="text-foreground">{label}</strong> · {detail}
-                </p>
-              ))}
-              <p className="text-xs">
-                Each visitor counts once per step. A visitor can try both paths.
-                Search and AI assistant counts require a tagged first visit.
-                Registrations use saved clinic records even when tracking is blocked.
-              </p>
-            </div>
             <div className="mt-5 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 xl:grid-cols-6">
               <p>Left before trying (7d+): {journey.totals.leftBeforeTrying}</p>
               <p>Demo without signup (7d+): {journey.totals.demoAbandoned}</p>
@@ -1622,8 +1626,7 @@ export default function AdminPage() {
             <p className="mt-3 text-xs text-muted-foreground">
               Anonymous first touch is carried across openvpm.com, demo, and
               signup. Rates are visit-to-step for demo and registration, then
-              activation and payment method per registration, and positive payment
-              per collected method. Stalls require seven full days. An active trial with
+              step-to-step. Stalls require seven full days; an active trial with
               a collected payment method is not treated as payment-abandoned.
               {journey.totals.historicalUnattributedRegistrations > 0
                 ? ` ${journey.totals.historicalUnattributedRegistrations} historical registration(s) have no captured journey ID and remain explicitly unknown.`
@@ -1649,7 +1652,7 @@ export default function AdminPage() {
         </div>
         {funnel ? (
           <>
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-8">
+            <div className="mt-3 grid gap-4 sm:grid-cols-3 xl:grid-cols-8">
               <div>
                 <p className="text-sm text-muted-foreground">Signups</p>
                 <p className="mt-1 font-heading text-2xl font-bold tabular-nums">
@@ -1729,7 +1732,11 @@ export default function AdminPage() {
               </div>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
-              {activationProgress(funnel)}
+              {funnel.totals.signups - funnel.totals.reachedWorkspace} signup(s)
+              never reached their workspace (they stopped at the card or never
+              signed in) ·{" "}
+              {funnel.totals.reachedWorkspace - funnel.totals.activated} reached
+              it but have not booked a real visit yet.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">
@@ -1748,7 +1755,16 @@ export default function AdminPage() {
               experiment {funnel.signupArms.unassigned.signups}.
             </p>
             <p className="mt-3 text-xs text-muted-foreground">
-              {CLINIC_FUNNEL_DEFINITIONS}
+              Reached workspace = the clinic used its workspace with a trial,
+              subscription, or preview (first open, finished setup, or
+              activation); registering alone does not count. Activated =
+              added a real client and booked a real visit. First visit done
+              requires a completed clinical and billing closeout; its rate is
+              measured from activated clinics. Payment method = a signed
+              subscription Checkout completed with collection required. First
+              positive payment = a signed, positive subscription invoice
+              payment. Currently active is current billing state, not a
+              historical conversion milestone.
             </p>
 
             <div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 p-4">

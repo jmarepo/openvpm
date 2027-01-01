@@ -16,7 +16,6 @@ export const CRON_HEARTBEAT_JOBS = [
   "customer-lifecycle",
   "build-followup",
   "newsletter-followup",
-  "tool-update",
   "wellness-billing",
   "rate-limit-cleanup",
   "auth-cleanup",

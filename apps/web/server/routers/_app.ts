@@ -4,6 +4,7 @@ import { createRouter } from "../trpc";
 import { authRouter } from "./auth";
 import { clientsRouter } from "./clients";
 import { patientsRouter } from "./patients";
+import { barnsRouter } from "./barns";
 import { appointmentsRouter } from "./appointments";
 import { recentClinicalItemsRouter } from "./recent-clinical-items";
 import { recordsRouter } from "./records";
@@ -49,6 +50,7 @@ export const appRouter = createRouter({
   auth: authRouter,
   clients: clientsRouter,
   patients: patientsRouter,
+  barns: barnsRouter,
   appointments: appointmentsRouter,
   recentClinicalItems: recentClinicalItemsRouter,
   records: recordsRouter,

@@ -30,14 +30,6 @@ const baseInvoice = {
   isEstimate: false,
 };
 
-/** The invoice as first looked up, then as it stands once its row is locked. */
-function invoiceReads(
-  invoice: Record<string, unknown>,
-  locked: Record<string, unknown> = invoice
-) {
-  return [[invoice], [locked]];
-}
-
 function callerWithDb(
   db: Record<string, unknown>,
   injectOperationId = true
@@ -196,7 +188,7 @@ describe("billing invoice adjustments", () => {
 
   it("rejects adjustments on estimates", async () => {
     const { db, insertValues } = createDb({
-      selectResults: invoiceReads({ ...baseInvoice, isEstimate: true }),
+      selectResults: [[{ ...baseInvoice, isEstimate: true }]],
     });
 
     await expect(
@@ -212,7 +204,7 @@ describe("billing invoice adjustments", () => {
 
   it("rejects adjustments on draft invoices", async () => {
     const { db, insertValues } = createDb({
-      selectResults: invoiceReads({ ...baseInvoice, status: "draft" }),
+      selectResults: [[{ ...baseInvoice, status: "draft" }]],
     });
 
     await expect(
@@ -231,10 +223,7 @@ describe("billing invoice adjustments", () => {
 
   it("rejects adjustments that exceed the adjusted balance", async () => {
     const { db, insertValues } = createDb({
-      selectResults: [
-        ...invoiceReads(baseInvoice),
-        [{ amount: "70.00", type: "credit" }],
-      ],
+      selectResults: [[baseInvoice], [{ amount: "70.00", type: "credit" }]],
     });
 
     await expect(
@@ -248,33 +237,9 @@ describe("billing invoice adjustments", () => {
     expect(insertValues).not.toHaveBeenCalled();
   });
 
-  it("counts a payment that landed while the credit waited its turn", async () => {
-    // 80 was due at first. Another payment took 40 of it before the lock.
-    const { db, insertValues, updateSet } = createDb({
-      selectResults: [
-        ...invoiceReads(baseInvoice, { ...baseInvoice, paidAmount: "60.00" }),
-        [],
-      ],
-    });
-
-    await expect(
-      callerWithDb(db).applyInvoiceAdjustment({
-        invoiceId: INVOICE_ID,
-        type: "credit",
-        amount: "50.00",
-      })
-    ).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      message: "credit exceeds the invoice balance.",
-    });
-
-    expect(updateSet).not.toHaveBeenCalled();
-    expect(insertValues).not.toHaveBeenCalled();
-  });
-
   it("records a write-off adjustment with staff attribution and closes the invoice", async () => {
     const { db, insertValues, updateSet } = createDb({
-      selectResults: [...invoiceReads(baseInvoice), []],
+      selectResults: [[baseInvoice], []],
     });
 
     await expect(
@@ -421,7 +386,7 @@ describe("billing invoice adjustments", () => {
 
   it("does not insert an adjustment when the invoice balance changed concurrently", async () => {
     const { db, insertValues, updateSet } = createDb({
-      selectResults: [...invoiceReads(baseInvoice), []],
+      selectResults: [[baseInvoice], []],
       updateReturns: [[]],
     });
 
@@ -447,7 +412,7 @@ describe("billing invoice adjustments", () => {
 
   it("records partial adjustments without closing the invoice", async () => {
     const { db, insertValues, updateSet } = createDb({
-      selectResults: [...invoiceReads(baseInvoice), []],
+      selectResults: [[baseInvoice], []],
       adjustmentInsert: {
         id: "00000000-0000-0000-0000-000000000003",
         invoiceId: INVOICE_ID,
@@ -492,10 +457,7 @@ describe("billing invoice adjustments", () => {
 
   it("voids only invoices with no payments or adjustments", async () => {
     const { db, updateSet } = createDb({
-      selectResults: [
-        ...invoiceReads({ ...baseInvoice, paidAmount: "0.00" }),
-        [],
-      ],
+      selectResults: [[{ ...baseInvoice, paidAmount: "0.00" }], []],
       includeOperationLookup: false,
       updateReturns: [[{ id: INVOICE_ID, status: "void" }]],
     });
@@ -512,10 +474,7 @@ describe("billing invoice adjustments", () => {
 
   it("does not void when invoice history changed concurrently", async () => {
     const { db, updateSet } = createDb({
-      selectResults: [
-        ...invoiceReads({ ...baseInvoice, paidAmount: "0.00" }),
-        [],
-      ],
+      selectResults: [[{ ...baseInvoice, paidAmount: "0.00" }], []],
       includeOperationLookup: false,
       updateReturns: [[]],
     });
@@ -535,7 +494,7 @@ describe("billing invoice adjustments", () => {
 
   it("rejects voiding invoices with payment history", async () => {
     const { db, updateSet } = createDb({
-      selectResults: [...invoiceReads(baseInvoice), []],
+      selectResults: [[baseInvoice], []],
       includeOperationLookup: false,
     });
 

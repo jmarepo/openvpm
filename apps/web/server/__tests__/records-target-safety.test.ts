@@ -2,10 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { SOAP_SECTION_MAX_LENGTH } from "@/lib/records/soap-content";
-import {
-  SCRIBE_REVIEW_MARKER_MESSAGE,
-  SOAP_NOTE_TEMPLATES,
-} from "@/lib/records/soap-templates";
+import { SOAP_NOTE_TEMPLATES } from "@/lib/records/soap-templates";
 import {
   LAB_RESULT_VALUE_MAX_LENGTH,
   LAB_TEST_NAME_MAX_LENGTH,
@@ -168,12 +165,12 @@ describe("records target safety", () => {
       phone: "555-0100",
       email: "care@example.test",
       timezone: "America/Los_Angeles",
-      units: { weightEntryUnit: "kg", temperatureUnit: "C" },
       ambulatoryWorkspace: {
         enabled: false,
         measurementSystem: "metric",
         bodyConditionScale: 9,
         compactCloseout: true,
+        streamlinedFieldVisit: false,
       },
     });
 
@@ -197,6 +194,7 @@ describe("records target safety", () => {
                 measurementSystem: "us_customary",
                 bodyConditionScale: 5,
                 compactCloseout: true,
+                streamlinedFieldVisit: false,
               },
             },
           },
@@ -205,7 +203,6 @@ describe("records target safety", () => {
     });
 
     await expect(callerWithDb(db).settings()).resolves.toMatchObject({
-      units: { weightEntryUnit: "lb", temperatureUnit: "F" },
       ambulatoryWorkspace: {
         enabled: false,
         measurementSystem: "us_customary",
@@ -699,25 +696,6 @@ describe("records target safety", () => {
       code: "BAD_REQUEST",
       message:
         "Replace or delete every SOAP template prompt before finalization.",
-    });
-
-    expect(select).not.toHaveBeenCalled();
-    expect(insertValues).not.toHaveBeenCalled();
-    expect(mocks.dispatchWebhookEvent).not.toHaveBeenCalled();
-  });
-
-  it("rejects unresolved Scribe review markers before DB work", async () => {
-    const { db, select, insertValues } = createDb();
-
-    await expect(
-      callerWithDb(db).createSoapNote({
-        patientId: PATIENT_ID,
-        appointmentId: APPOINTMENT_ID,
-        plan: "Maropitant 1 mg/kg [confirm] SQ",
-      }),
-    ).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      message: SCRIBE_REVIEW_MARKER_MESSAGE,
     });
 
     expect(select).not.toHaveBeenCalled();

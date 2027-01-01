@@ -41,16 +41,10 @@ export interface ScribeVisit {
   species: string;
 }
 
-/**
- * The visit, if it is this clinic's. With `patientId`, also only if the visit
- * is that patient's: the chart a clinician is recording from names the
- * patient, so a visit id from another chart is treated as not found.
- */
 export async function findScribeVisit(
   db: Database,
   practiceId: string,
   appointmentId: string,
-  patientId?: string,
 ): Promise<ScribeVisit | null> {
   const [visit] = await db
     .select({
@@ -72,7 +66,6 @@ export async function findScribeVisit(
     .where(
       and(
         eq(appointments.id, appointmentId),
-        patientId === undefined ? undefined : eq(appointments.patientId, patientId),
         eq(appointments.practiceId, practiceId),
         isNull(appointments.deletedAt),
       ),

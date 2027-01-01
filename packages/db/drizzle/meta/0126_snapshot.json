@@ -1,6 +1,6 @@
 {
-  "id": "4363f058-99c7-4de1-b947-59f3ef240a2b",
-  "prevId": "9317dadf-a1f1-4565-9a31-792cbaab7804",
+  "id": "fa41929a-bbb7-4f44-a6a7-30a1283f7809",
+  "prevId": "a77bb599-ecb8-49e7-be31-c553550e4a7f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1205,6 +1205,157 @@
       },
       "isRLSEnabled": false
     },
+    "public.barns": {
+      "name": "barns",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "practice_id": {
+          "name": "practice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "city": {
+          "name": "city",
+          "type": "varchar(128)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zip": {
+          "name": "zip",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_phone": {
+          "name": "contact_phone",
+          "type": "varchar(32)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_notes": {
+          "name": "access_notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "barns_practice_id_uq": {
+          "name": "barns_practice_id_uq",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "barns_practice_idx": {
+          "name": "barns_practice_idx",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "deleted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "barns_practice_id_practices_id_fk": {
+          "name": "barns_practice_id_practices_id_fk",
+          "tableFrom": "barns",
+          "tableTo": "practices",
+          "columnsFrom": [
+            "practice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.portal_sessions": {
       "name": "portal_sessions",
       "schema": "",
@@ -1718,6 +1869,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "barn_id": {
+          "name": "barn_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "external_source": {
           "name": "external_source",
           "type": "varchar(64)",
@@ -1880,6 +2037,27 @@
           "method": "btree",
           "with": {}
         },
+        "patients_barn_idx": {
+          "name": "patients_barn_idx",
+          "columns": [
+            {
+              "expression": "practice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "barn_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "patients_name_idx": {
           "name": "patients_name_idx",
           "columns": [
@@ -1968,6 +2146,21 @@
             "client_id"
           ],
           "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "patients_practice_barn_fk": {
+          "name": "patients_practice_barn_fk",
+          "tableFrom": "patients",
+          "tableTo": "barns",
+          "columnsFrom": [
+            "practice_id",
+            "barn_id"
+          ],
+          "columnsTo": [
+            "practice_id",
             "id"
           ],
           "onDelete": "no action",
@@ -25983,18 +26176,6 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
-        },
-        "updates_requested_at": {
-          "name": "updates_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updates_disclosure": {
-          "name": "updates_disclosure",
-          "type": "varchar(32)",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -33772,49 +33953,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.community_checkins": {
-      "name": "community_checkins",
-      "schema": "",
-      "columns": {
-        "receipt_hash": {
-          "name": "receipt_hash",
-          "type": "varchar(64)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "country": {
-          "name": "country",
-          "type": "varchar(2)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "activity": {
-          "name": "activity",
-          "type": "varchar(16)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "map_consent": {
-          "name": "map_consent",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "community_checkins_response": {
-          "name": "community_checkins_response",
-          "value": "(\"community_checkins\".\"country\" is null and \"community_checkins\".\"activity\" is null and not \"community_checkins\".\"map_consent\")\n        or (\"community_checkins\".\"country\" is not null and \"community_checkins\".\"country\" ~ '^[A-Z]{2}$'\n          and \"community_checkins\".\"activity\" is not null and \"community_checkins\".\"activity\" in ('exploring','building','piloting','running'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.form_submissions": {
       "name": "form_submissions",
       "schema": "",
@@ -35168,7 +35306,12 @@
         "debit_card",
         "check",
         "online",
-        "other"
+        "other",
+        "card",
+        "venmo",
+        "zelle",
+        "cash_app",
+        "paypal"
       ]
     },
     "public.purchase_order_status": {

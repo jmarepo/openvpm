@@ -52,7 +52,6 @@ import { ProviderHours } from "@/components/settings/provider-hours";
 import { MigrationHelpRequest } from "@/components/onboarding/migration-help-request";
 import { ServicesTab } from "@/components/settings/services-tab";
 import { AmbulatoryWorkspaceSettingsCard } from "@/components/settings/ambulatory-workspace-settings";
-import { ClinicUnitsSettingsCard } from "@/components/settings/clinic-units-settings";
 import {
   TemplateCatalogPicker,
   type TemplateCatalogItem,
@@ -75,13 +74,12 @@ import { useCurrencyFormatter } from "@/lib/locale/useCurrency";
 import { formatDateInputForTimeZone } from "@/lib/date-input";
 import { isSafeCheckoutRedirectUrl } from "@/lib/checkout-redirect";
 import { checkoutReturnFrom, withCheckoutReturn } from "@/lib/checkout-return";
-import { firstCharge } from "@/lib/billing/first-charge-note";
+import { TRIAL_DAYS } from "@/lib/billing/plans";
 import { trialCalendarDaysLeft } from "@/lib/billing/trial-days";
 import { CloudBillingCadencePicker } from "@/components/billing/cloud-billing-cadence-picker";
 import { UsageCard } from "@/components/billing/usage-card";
 import {
   billingCadenceFromQuery,
-  CLOUD_FIRST_MONTH_USD,
   type BillingCadence,
 } from "@/lib/billing/catalog";
 import {
@@ -154,7 +152,6 @@ import {
   isSupportedPracticeTimezone,
 } from "@/lib/settings-policy";
 import { downloadCsv, recordsToCsv } from "@/lib/csv/serialize";
-import { CommunityInvite } from "@/components/onboarding/community-invite";
 import { UsageStatisticsSettings } from "@/components/settings/usage-statistics-settings";
 
 // ── Types ───────────────────────────────────────────────────
@@ -1035,8 +1032,6 @@ function PracticeInfoTab() {
           )}
         </div>
 
-        <ClinicUnitsSettingsCard settings={practice.settings} />
-
         <AmbulatoryWorkspaceSettingsCard
           settings={practice.settings}
           rolloutEnabled={practice.ambulatoryWorkspaceRolloutEnabled === true}
@@ -1128,9 +1123,6 @@ function LocationsTab() {
     address: "",
     phone: "",
     isPrimary: false,
-  });
-  const { data: billing } = trpc.subscription.get.useQuery(undefined, {
-    enabled: showAdd,
   });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<LocationForm>({
@@ -1261,12 +1253,6 @@ function LocationsTab() {
             />
             Make this the primary location
           </label>
-          {billing?.billingEnforced && billing.hasSubscription ? (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Your plan is billed per location, so a new location adds to your
-              next bill.
-            </p>
-          ) : null}
           <div className="mt-4 flex gap-2">
             <Button
               size="sm"
@@ -1638,20 +1624,8 @@ function BillingTab() {
     .filter((option) => option.purchasable)
     .map((option) => option.cadence);
   const firstActivation = !data.hasSubscription;
-  const pendingActivation = firstActivation && !data.hasBillingAccount && !data.trialEndsAt && data.billingStatus === "none";
-  const previewEnded = pendingActivation && !!data.previewEndsAt && !data.previewActive;
-  // An ended trial keeps its status until the clinic subscribes.
-  const trialEnded =
-    firstActivation && data.billingStatus === "trialing" && !data.hasFullAccess;
-  const charge = firstCharge({
-    firstMonthOffer: data.firstMonthOffer,
-    trialDaysLeft:
-      data.billingStatus === "trialing" && !trialEnded ? daysLeft : null,
-    cadence: selectedCadence,
-    locationCount: data.locationCount,
-    monthlyUsd: data.estimatedMonthlyBase,
-    annualUsd: data.estimatedAnnualBase,
-  });
+  const pendingTrial = firstActivation && !data.trialEndsAt && data.billingStatus === "none";
+  const previewEnded = pendingTrial && !!data.previewEndsAt && !data.previewActive;
   const checkoutStatus = searchParams.get("checkout");
   // Only surface the sync note when something actually needs attention.
   const showSyncNote =
@@ -1661,11 +1635,11 @@ function BillingTab() {
 
   return (
     <div className="min-w-0 w-full max-w-full space-y-6">
-      {checkoutStatus === "cancelled" && checkoutReturn?.from === "signup" && pendingActivation ? (
+      {checkoutStatus === "cancelled" && checkoutReturn?.from === "signup" && pendingTrial ? (
         <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm">
           <p className="font-medium">Your clinic is saved</p>
           <p className="mt-1 text-muted-foreground">
-            {`Checkout was canceled and nothing was charged. Subscribe below whenever you're ready, and your clinic opens with everything you set up.`}
+            {`Checkout was canceled and nothing was charged. Start your ${TRIAL_DAYS}-day free trial below whenever you're ready, and your clinic opens with everything you set up.`}
           </p>
         </div>
       ) : checkoutStatus === "cancelled" ? (
@@ -1686,7 +1660,7 @@ function BillingTab() {
             {data.hasFullAccess
               ? "Your subscription is confirmed."
               : checkoutReturn?.from === "signup"
-                ? "OpenVPM is confirming your subscription with Stripe. Your clinic opens as soon as it's confirmed, usually within a few seconds. If it takes longer, refresh this page."
+                ? "OpenVPM is confirming your trial with Stripe. Your clinic opens as soon as it's confirmed, usually within a few seconds. If it takes longer, refresh this page."
                 : "OpenVPM is confirming the subscription now."}
           </p>
         </div>
@@ -1706,31 +1680,31 @@ function BillingTab() {
                 <Badge
                   variant={data.billingStatus === "active" ? "success" : "info"}
                 >
-                  {pendingActivation
-                    ? "Pending checkout"
-                    : trialEnded
-                    ? "Trial ended"
+                  {pendingTrial
+                    ? "Trial not started"
                     : data.billingStatus === "trialing"
                     ? `${daysLeft} trial day${daysLeft === 1 ? "" : "s"} left`
                     : data.billingStatus.replace("_", " ")}
                 </Badge>
               </div>
               <h3 className="mt-2 font-heading text-2xl font-semibold tracking-tight">
-                {pendingActivation
-                  ? "Start your subscription"
-                  : trialEnded
-                  ? "Turn your clinic back on"
+                {pendingTrial
+                  ? "Start your free trial"
                   : firstActivation
                   ? "Activate your account"
                   : "Your Cloud subscription"}
               </h3>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                {previewEnded
-                  ? "Your preview has ended. Subscribe to pick up where you left off. Your setup is saved."
-                  : data.firstMonthOffer
-                  ? `Monthly plans start at $${CLOUD_FIRST_MONTH_USD} per location for the first month, then $${data.locationUnitPriceMonthlyUsd} a month. Everything you set up is still here.`
+                {pendingTrial && data.previewActive && data.previewRemaining
+                  ? "Your preview includes the allowances below. Start your free trial to keep working. No charge today. Everything you set up stays."
+                  : pendingTrial && data.previewActive
+                  ? `Your setup is saved. Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial and unlock email, texting, and AI. No charge today.`
+                  : previewEnded
+                  ? `Your preview has ended and everything you set up is saved. Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial and pick up where you left off. No charge today.`
+                  : pendingTrial
+                  ? `Add your card securely in Stripe Checkout to start your ${TRIAL_DAYS}-day trial. No charge today.`
                   : firstActivation
-                  ? "Choose a billing schedule, then add your payment details in secure Stripe Checkout. Your workspace is saved."
+                  ? "Choose a billing schedule, then add your payment details in secure Stripe Checkout. Your workspace and trial stay exactly as they are."
                   : `${currentPlan?.name ?? "Cloud"} keeps your clinic workspace active with unlimited staff.`}
               </p>
             </div>
@@ -1767,15 +1741,22 @@ function BillingTab() {
                 onValueChange={setSelectedCadence}
                 locationCount={data.locationCount}
                 availableCadences={availableCadences}
-                firstMonthOffer={data.firstMonthOffer}
                 disabled={checkout.isPending}
               />
 
               <div className="mt-6 flex flex-col gap-4 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium">{charge.amount}</p>
+                  <p className="text-sm font-medium">
+                    {selectedCadence === "year"
+                      ? `$${data.estimatedAnnualBase} billed once per year`
+                      : `$${data.estimatedMonthlyBase} billed monthly`}
+                  </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {charge.note}
+                    {pendingTrial
+                      ? `Free for ${TRIAL_DAYS} days, then automatic billing at the selected price plus applicable taxes and usage overages. Cancel before the trial ends to avoid a subscription charge.`
+                      : data.billingStatus === "trialing"
+                      ? `No charge today. ${daysLeft} trial day${daysLeft === 1 ? "" : "s"} remaining.`
+                      : "Stripe securely collects and stores your payment method."}
                   </p>
                 </div>
                 {data.previewRemaining ? <StartFreeTrial cadence={selectedCadence} disabled={!availableCadences.includes(selectedCadence)} /> : <Button
@@ -1804,10 +1785,12 @@ function BillingTab() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-medium">
-                  {data.currentBillingCadence === "year" ? "Annual billing" : "Cloud billing"}
+                  {data.currentBillingCadence === "year"
+                    ? `$${data.estimatedAnnualBase} per year`
+                    : `$${data.estimatedMonthlyBase} per month`}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  View your current rate and invoices, update payment details, or cancel in
+                  Update payment details, invoices, or cancellation securely in
                   Stripe.
                 </p>
               </div>
@@ -2244,7 +2227,7 @@ function StaffTab() {
   const inviteMutation = trpc.settings.inviteStaff.useMutation({
     onSuccess: (res) => {
       utils.settings.listUsers.invalidate();
-      setInviteForm({ email: "", name: "", role: null });
+      setInviteForm({ email: "", name: "", role: "front_desk" });
       setInviteUrl(res.inviteUrl ?? null);
       toast.success("Invite sent");
     },
@@ -2257,22 +2240,13 @@ function StaffTab() {
   const [inviteForm, setInviteForm] = useState({
     email: "",
     name: "",
-    role: null as
+    role: "front_desk" as
       | "admin"
       | "veterinarian"
       | "technician"
       | "front_desk"
-      | "viewer"
-      | null,
+      | "viewer",
   });
-  // Until one is picked, inviting someone again starts from the role they have.
-  const inviteRole =
-    inviteForm.role ??
-    staffList?.find(
-      (member) =>
-        member.email.toLowerCase() === inviteForm.email.trim().toLowerCase(),
-    )?.role ??
-    "front_desk";
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -2420,7 +2394,7 @@ function StaffTab() {
             />
             <select
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={inviteRole}
+              value={inviteForm.role}
               onChange={(e) =>
                 setInviteForm({
                   ...inviteForm,
@@ -2445,7 +2419,7 @@ function StaffTab() {
                 inviteMutation.mutate({
                   email: inviteForm.email,
                   name: inviteForm.name || undefined,
-                  role: inviteRole,
+                  role: inviteForm.role,
                 })
               }
             >
@@ -4633,7 +4607,6 @@ function DataTab() {
       </div>
 
       <UsageStatisticsSettings />
-      <CommunityInvite />
     </div>
   );
 }
